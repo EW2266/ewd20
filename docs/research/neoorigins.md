@@ -250,17 +250,21 @@ Wiring principle for D (pull, not push):
 9. **Ask upstream** about the 1.21.1 API types and the minimum version, rather than guessing?
 
 ## User decisions (2026-12-17)
-1. The user wants room for KubeJS or Java work with NeoOrigins, so the NeoOrigins jar (and its source, if published)
-   would be needed. **Open:** this conflicts with ground rule 1 (no reading other mods' code); the user must decide
-   whether to relax rule 1 for NeoOrigins (MIT) — classpath only, or reading its source too.
-2. Route D (custom power types through the Java API); fall back to route A (own attributes) if D is too hard.
+1. **KubeJS** (user, 2026-12-17): the integration goes through KubeJS, not Java against NeoOrigins. No NeoOrigins jar
+   on the classpath and no reading its source; ground rule 1 stays as it is. NeoOrigins' documented KubeJS support
+   (events such as `originChanged`, script-backed `js_custom` powers) calls into EW's D20 bindings (a D20 KubeJS plugin:
+   add ability bonuses, proficiencies, advantage, ... to a player or mob). Known limit from the research: scripts can't
+   register new power types or query a player's origin; `registerPower` has a Rhino bug on 1.21.1.
+2. Route D (custom power types) was the preference, A (own attributes) the fallback. With decision 1, D's role is taken
+   by D20's KubeJS bindings behind `js_custom` powers; A (attributes for the stock `attribute_modifier`) stays useful
+   for plain numbers and needs no KubeJS.
 3. Ability score bonuses add to the score; no cap of 20 when the bonus comes from a power.
 4. The vanilla armor attribute is ignored; AC is ours.
 5. D20 dice override NeoOrigins combat powers (`modify_damage`, `dodge_chance`, ...).
 6. Sheet speed stays separate from vanilla `movement_speed` modifiers.
 7. Scope follows SRD 5.2.1: Advantage/Disadvantage on any D20 Test (ability checks incl. skills and initiative,
    attack rolls, saving throws; srd-5.2.1.txt L33123-33130); proficiency in skills, saving throws, weapons, armor
-   (and tools later); Expertise only on skill proficiencies (L33434-33442).
+   (and tools later); Expertise only on skill proficiencies (L33434-33442). Confirmed by the user.
 8. No example origins/classes. Ship: the player as a Humanoid with stats and power types, plus a way to inject stats
-   and powers into mobs (interpretation to confirm).
+   and powers into mobs (confirmed by the user).
 9. Find out the 1.21.1 API details by testing first, not by asking the maintainer.
