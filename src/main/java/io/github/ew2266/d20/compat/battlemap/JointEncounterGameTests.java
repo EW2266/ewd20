@@ -61,10 +61,10 @@ public final class JointEncounterGameTests {
         // Mock players are never ticked, so vanilla's 60-tick spawn protection (ServerPlayer.java:195, checked at :794
         // before the damage event) would never run out and the zombie's hits would be dropped before D20 sees them.
         net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(ServerPlayer.class, player, 0, "spawnInvulnerableTime");
-        Vec3 p = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(3, 1, 4)));
+        Vec3 p = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(3, 2, 4)));
         player.moveTo(p.x, p.y, p.z, -90, 0); // facing the zombie (+x): not surprised
         player.setYHeadRot(-90);
-        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 1, 4));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
         zombie.addTag(GROUP);
         zombie.setTarget(player);
 
