@@ -23,4 +23,10 @@ public record AttackProfile(String name, int attackBonus, DiceExpression damage,
         Objects.requireNonNull(damage, "damage");
         Objects.requireNonNull(damageType, "damageType");
     }
+
+    /** A copy with {@code delta} added to {@link #attackBonus()} (e.g. -5 for a partly charged swing). */
+    public AttackProfile withAttackBonusDelta(int delta) {
+        return new AttackProfile(name, Math.addExact(attackBonus, delta), damage, damageBonus, damageType, ranged,
+            normalRangeFeet, longRangeFeet);
+    }
 }

@@ -1,6 +1,9 @@
 package io.github.ew2266.d20.rules.combat;
 
+import io.github.ew2266.d20.rules.sheet.Ability;
 import io.github.ew2266.d20.rules.sheet.AbilityScores;
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.OptionalInt;
 
 /**
@@ -27,16 +30,43 @@ public final class AbilityScoreRules {
 
     /** Point cost of one score, 8..15; throws outside that range. */
     public static int pointCost(int score) {
-        throw new UnsupportedOperationException("TODO rules worker");
+        if (score < POINT_BUY_MIN || score > POINT_BUY_MAX) {
+            throw new IllegalArgumentException("point buy score must be " + POINT_BUY_MIN + "-" + POINT_BUY_MAX
+                + ", got " + score);
+        }
+        // 8..13 cost one point per step; 14 and 15 cost two each (8→0 … 13→5, 14→7, 15→9).
+        return score <= 13 ? score - 8 : 5 + 2 * (score - 13);
     }
 
     /** Total point cost if every score is within 8..15, else empty. */
     public static OptionalInt pointBuyTotal(AbilityScores scores) {
-        throw new UnsupportedOperationException("TODO rules worker");
+        Objects.requireNonNull(scores, "scores");
+        int total = 0;
+        for (Ability a : Ability.values()) {
+            int score = scores.score(a);
+            if (score < POINT_BUY_MIN || score > POINT_BUY_MAX) return OptionalInt.empty();
+            total += pointCost(score);
+        }
+        return OptionalInt.of(total);
     }
 
     /** Valid under the method: STANDARD_ARRAY = a permutation of the array; POINT_BUY = all 8..15, total ≤ 27. */
     public static boolean isValid(Method method, AbilityScores scores) {
-        throw new UnsupportedOperationException("TODO rules worker");
+        Objects.requireNonNull(method, "method");
+        Objects.requireNonNull(scores, "scores");
+        return switch (method) {
+            case STANDARD_ARRAY -> {
+                int[] given = new int[Ability.values().length];
+                for (Ability a : Ability.values()) given[a.ordinal()] = scores.score(a);
+                int[] expected = STANDARD_ARRAY.clone();
+                Arrays.sort(given);
+                Arrays.sort(expected);
+                yield Arrays.equals(given, expected);
+            }
+            case POINT_BUY -> {
+                OptionalInt total = pointBuyTotal(scores);
+                yield total.isPresent() && total.getAsInt() <= POINT_BUY_BUDGET;
+            }
+        };
     }
 }

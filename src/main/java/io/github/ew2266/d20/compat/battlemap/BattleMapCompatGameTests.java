@@ -1,0 +1,76 @@
+package io.github.ew2266.d20.compat.battlemap;
+
+import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
+import io.github.ew2266.d20.D20Mod;
+import io.github.ew2266.d20.gametest.TestPlayers;
+import io.github.ew2266.d20.rules.sheet.Ability;
+import io.github.ew2266.d20.rules.sheet.CharacterSheet;
+import io.github.ew2266.d20.server.service.D20Services;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Battle Map integration through its public {@link CombatantStatsEvent} (replaces the engine's old
+ * StatBlockWiringGameTests). Compiled only when the engine jar is present (build.gradle excludes compat/ otherwise).
+ */
+@GameTestHolder(D20Mod.MODID)
+@PrefixGameTestTemplate(false)
+public final class BattleMapCompatGameTests {
+    private BattleMapCompatGameTests() { }
+
+    private static CombatantStatsEvent post(net.minecraft.world.entity.LivingEntity e) {
+        // Same defaults the engine starts from don't matter here: D20's listener overwrites all three values.
+        return NeoForge.EVENT_BUS.post(new CombatantStatsEvent(e, -99, -99, 999));
+    }
+
+    /** Skeleton stat block: initiative +3, DEX +3 tie-breaker, speed by held item (bow 20 ft, sword 25 ft). */
+    @GameTest(template = "arena_9x5x9")
+    public static void skeletonStatsFromStatBlock(GameTestHelper helper) {
+        Skeleton skeleton = helper.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(4, 2, 4));
+        skeleton.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
+        CombatantStatsEvent bow = post(skeleton);
+        helper.assertTrue(bow.getInitiativeBonus() == 3, "initiative bonus 3, got " + bow.getInitiativeBonus());
+        helper.assertTrue(bow.getTieBreaker() == 3, "DEX tie-breaker 3, got " + bow.getTieBreaker());
+        helper.assertTrue(bow.getSpeedFeet() == 20, "bow: 20 ft, got " + bow.getSpeedFeet());
+        skeleton.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(post(skeleton).getSpeedFeet() == 25, "sword: 25 ft, got " + post(skeleton).getSpeedFeet());
+        helper.succeed();
+    }
+
+    /** No stat block file: the engine's values are left alone. */
+    @GameTest(template = "arena_9x5x9")
+    public static void entityWithoutStatBlockUntouched(GameTestHelper helper) {
+        ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, new BlockPos(4, 2, 4));
+        CombatantStatsEvent e = post(stand);
+        helper.assertTrue(e.getInitiativeBonus() == -99 && e.getTieBreaker() == -99 && e.getSpeedFeet() == 999,
+            "no stat block: event values unchanged");
+        helper.succeed();
+    }
+
+    /** Players: values from their character sheet (whatever PlayerSheets implementation is registered). */
+    @GameTest(template = "empty")
+    public static void playerStatsFromSheet(GameTestHelper helper) {
+        ServerPlayer player = TestPlayers.survival(helper);
+        try {
+            CharacterSheet sheet = D20Services.sheets().sheetFor(player);
+            CombatantStatsEvent e = post(player);
+            helper.assertTrue(e.getInitiativeBonus() == sheet.initiativeBonus(), "initiative from the sheet");
+            helper.assertTrue(e.getTieBreaker() == sheet.abilityModifier(Ability.DEX), "tie-breaker = DEX modifier");
+            helper.assertTrue(e.getSpeedFeet() == sheet.speedFeet(), "speed from the sheet");
+        } finally {
+            player.getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+}

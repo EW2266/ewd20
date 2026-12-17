@@ -1,0 +1,25 @@
+# Task board (EW's D20)
+
+Started 2026-12-16 with the items moved from EW's Battle Map's board after the split
+(`~/ew-mods/ewbattlemap/docs/tasks.md`; history of the rules work is there, milestones M2–M2c).
+
+## Step 4 (run 13, doing) — plan: docs/step4-plan.md
+- [ ] Real-time dice attacks: every melee/projectile hit rolls d20 vs AC, damage dice (W4, server/combat)
+- [x] Attack and ability-score rules: AttackResolver, WeaponAttacks, AbilityScoreRules, RollMode.combine (W1, 251 rules tests)
+- [x] Player sheets: stored scores (attachment, kept on death), AC/speed from worn armor, attackWith, sheet sync (W2)
+- [x] Character sheet screen (key K) with standard array / point buy editor (W3) — needs a user playtest
+- [x] Battle Map integration: CombatantStatsEvent listener (players: sheet; mobs: stat block), soft dependency (lead)
+
+## Moved from EW's Battle Map (2026-12-16)
+- [x] Player AC from worn armor (W2, step 4)
+- [x] Use attacks/weapons/AC in combat (step 4, W4)
+- [ ] Conditions layer (incapacitated blocks legendary actions & reactions, paralyzed/unconscious auto-crit within
+      1 block, exhaustion, knock-out at 1 HP)
+- [ ] Per-entity stat block state for mobs (legendary counters, conditions); HP stays vanilla health
+- [ ] Legendary action OPTIONS for Ender Dragon, Wither, Warden, Elder Guardian (counts already set: 3/3, 3/3, 2/2,
+      1/1). The lead brings a proposal to the user first. Needs engine turn hooks.
+
+## Not modelled yet (from W1, step 4)
+- [ ] Heavy weapons: Disadvantage below STR (melee) / DEX (ranged) 13
+- [ ] Ranged attacks: Disadvantage within 5 ft of an enemy
+- [ ] Ammunition, Loading, Light extra attack, weapon masteries, weapon riders (mace fall damage)
