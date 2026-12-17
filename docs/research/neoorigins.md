@@ -248,3 +248,19 @@ Wiring principle for D (pull, not push):
 8. **Ship content?** Should ewd20 ship any example origins or classes (JSON gated by `required_mods`), or only the
    power types? (Rule 2 forbids D&D names, so any class names must be generic.)
 9. **Ask upstream** about the 1.21.1 API types and the minimum version, rather than guessing?
+
+## User decisions (2026-12-17)
+1. The user wants room for KubeJS or Java work with NeoOrigins, so the NeoOrigins jar (and its source, if published)
+   would be needed. **Open:** this conflicts with ground rule 1 (no reading other mods' code); the user must decide
+   whether to relax rule 1 for NeoOrigins (MIT) — classpath only, or reading its source too.
+2. Route D (custom power types through the Java API); fall back to route A (own attributes) if D is too hard.
+3. Ability score bonuses add to the score; no cap of 20 when the bonus comes from a power.
+4. The vanilla armor attribute is ignored; AC is ours.
+5. D20 dice override NeoOrigins combat powers (`modify_damage`, `dodge_chance`, ...).
+6. Sheet speed stays separate from vanilla `movement_speed` modifiers.
+7. Scope follows SRD 5.2.1: Advantage/Disadvantage on any D20 Test (ability checks incl. skills and initiative,
+   attack rolls, saving throws; srd-5.2.1.txt L33123-33130); proficiency in skills, saving throws, weapons, armor
+   (and tools later); Expertise only on skill proficiencies (L33434-33442).
+8. No example origins/classes. Ship: the player as a Humanoid with stats and power types, plus a way to inject stats
+   and powers into mobs (interpretation to confirm).
+9. Find out the 1.21.1 API details by testing first, not by asking the maintainer.
