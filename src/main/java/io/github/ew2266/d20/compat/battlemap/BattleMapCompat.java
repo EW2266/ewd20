@@ -6,6 +6,8 @@ import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.rules.sheet.Ability;
 import io.github.ew2266.d20.rules.sheet.CharacterSheet;
 import io.github.ew2266.d20.rules.sheet.StatBlock;
+import io.github.ew2266.d20.server.data.creature.CreatureRegistry;
+import io.github.ew2266.d20.server.data.creature.StatBlockDef;
 import io.github.ew2266.d20.server.service.D20Services;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -32,7 +34,7 @@ public final class BattleMapCompat {
         D20Mod.LOGGER.info("EW's D20: EW's Battle Map found, supplying initiative and speed");
     }
 
-    /** Players: their sheet; mobs: their stat block file (speed by held item when the file has it). */
+    /** Players: their sheet; mobs: their stat block file (speed by held item when the file has it; fly/swim traits). */
     static void onCombatantStats(CombatantStatsEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             CharacterSheet sheet = D20Services.sheets().sheetFor(player);
@@ -48,5 +50,11 @@ public final class BattleMapCompat {
         event.setInitiativeBonus(sb.initiativeBonus());
         event.setTieBreaker(sb.abilityModifier(Ability.DEX));
         event.setSpeedFeet(feet.isPresent() ? feet.getAsInt() : sb.speedFeet());
+        // Fly / swim speeds from the stat block's traits; without one the engine's defaults stay (60 / 30 ft).
+        StatBlockDef def = CreatureRegistry.INSTANCE.definitionFor(event.getEntity());
+        if (def != null) {
+            def.flySpeedFeet().ifPresent(event::setFlySpeedFeet);
+            def.swimSpeedFeet().ifPresent(event::setSwimSpeedFeet);
+        }
     }
 }

@@ -694,4 +694,32 @@ public final class CombatGameTests {
             }
         });
     }
+
+    /** Mace smash (fall distance) and Density come back as a bonus after the dice (user decision 2026-12-16). */
+    @GameTest(template = ARENA)
+    public static void maceSmashAndDensityBonus(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MACE));
+            player.fallDistance = 0.0F;
+            Resolution ground = DiceCombat.handle(event(zombie, player.damageSources().playerAttack(player)),
+                new ScriptedRng(1, 19), swing(zombie, 1.0F));
+            helper.assertValueEqual(ground.enchantmentBonus(), 0.0F, "no fall: no smash bonus");
+
+            // Fall 2 blocks: smash 4 per block = 8 (MaceItem.java:128-129).
+            player.fallDistance = 2.0F;
+            Resolution smash = DiceCombat.handle(event(zombie, player.damageSources().playerAttack(player)),
+                new ScriptedRng(1, 19), swing(zombie, 1.0F));
+            helper.assertValueEqual(smash.enchantmentBonus(), 8.0F, "smash bonus after a 2-block fall");
+
+            // Density V: +0.5 per level per block fallen = 2.5 x 2 = 5 more.
+            ItemStack dense = new ItemStack(Items.MACE);
+            dense.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(Enchantments.DENSITY), 5);
+            player.setItemSlot(EquipmentSlot.MAINHAND, dense);
+            Resolution withDensity = DiceCombat.handle(event(zombie, player.damageSources().playerAttack(player)),
+                new ScriptedRng(1, 19), swing(zombie, 1.0F));
+            helper.assertValueEqual(withDensity.enchantmentBonus(), 13.0F, "smash 8 + Density V 5");
+            player.fallDistance = 0.0F;
+        });
+    }
 }

@@ -73,6 +73,9 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
   snowball/egg on a hit (success = no knockback); wind charge for every creature in the burst (success = no push; a
   creature the charge missed is not pushed; the thrower's own push, wind charge jumping, stays vanilla).
 
+- Mace smash and Density (2026-12-17): back as a bonus after the dice for players' melee hits, like vanilla
+  (`Item.getAttackDamageBonus`, unscaled by charge, not doubled on a crit).
+
 ## Open decisions for the user (from the workers; first three answered above)
 - Shields count twice: AC includes +2, and a vanilla shield block still cancels a "hit" afterwards.
 - Enchantment bonus follows vanilla: Power scales with arrow speed (full-draw Power V ≈ +9 vs Sharpness V +3); melee

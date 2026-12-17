@@ -219,7 +219,8 @@ public final class DiceCombat {
             }
             return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, false, distanceFeet, 0, amount);
         }
-        float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0 : enchantmentBonus(hit, target, source, swing);
+        float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0
+            : enchantmentBonus(hit, target, source, swing) + itemBonus(hit, target, source);
         float amount = result.damageDealt() + bonus;
         // User decision 2026-12-16: difficulty still scales hits on players, with vanilla's own function (Easy
         // min(a/2+1, a), Normal a, Hard a*1.5, Peaceful 0 — per the damage type's scaling; Player.java:936).
@@ -386,6 +387,20 @@ public final class DiceCombat {
         return ROLLED.containsKey(container);
     }
 
+    /**
+     * The weapon item's own bonus on a player's melee hit (user decision 2026-12-16): vanilla adds
+     * {@code Item.getAttackDamageBonus} unscaled by the swing charge (Player.java:1251). For the mace that is the smash
+     * bonus from fall distance plus Density (MaceItem.java:119-139); fallDistance is still set during hurt (it is reset
+     * afterwards in postHurtEnemy). Added once after the dice, not doubled on a crit. Mobs never get it (Mob.doHurtTarget
+     * does not call it).
+     */
+    public static float itemBonus(Hit hit, LivingEntity target, DamageSource source) {
+        if (hit.kind() != Kind.MELEE || !(hit.attacker() instanceof Player player)) return 0;
+        ItemStack weapon = player.getWeaponItem();
+        if (weapon.isEmpty()) return 0;
+        return Math.max(0.0F, weapon.getItem().getAttackDamageBonus(target, 0.0F, source));
+    }
+
     // ---- enchantments ---------------------------------------------------------------------------------------------
 
     /**
@@ -436,7 +451,7 @@ public final class DiceCombat {
             .append(" vs AC ").append(r.targetArmorClass()).append(": ").append(r.outcome());
         if (r.isHit()) {
             sb.append(", damage ").append(r.damageRoll()).append(" → ").append(r.damageDealt()).append(' ')
-                .append(r.profile().damageType()).append(" + enchantments ").append(bonus).append(" = ").append(amount);
+                .append(r.profile().damageType()).append(" + enchantments/item ").append(bonus).append(" = ").append(amount);
         }
         return sb.toString();
     }

@@ -73,6 +73,28 @@ public record StatBlockDef(
         return new CreatureKey(entityId, variant);
     }
 
+    /** Fly speed in feet from the {@code fly} trait ("Fly 60 ft."), if the file has one. */
+    public java.util.OptionalInt flySpeedFeet() {
+        return traitSpeed("fly");
+    }
+
+    /** Swim speed in feet from the {@code swim} trait ("Swim 40 ft."), if the file has one. */
+    public java.util.OptionalInt swimSpeedFeet() {
+        return traitSpeed("swim");
+    }
+
+    private static final java.util.regex.Pattern FEET = java.util.regex.Pattern.compile("(\\d+)\\s*ft");
+
+    /** The first "N ft" in the summary of the trait with this id (docs/data-format.md: fly/swim speeds are traits). */
+    private java.util.OptionalInt traitSpeed(String id) {
+        for (TraitDef t : traits) {
+            if (!id.equals(t.id()) || t.summary() == null) continue;
+            java.util.regex.Matcher m = FEET.matcher(t.summary());
+            if (m.find()) return java.util.OptionalInt.of(Integer.parseInt(m.group(1)));
+        }
+        return java.util.OptionalInt.empty();
+    }
+
     /** Walking speed for the held item: {@code speed_by_held} when the file has it, else {@code speed_ft}. */
     public int speedFeetFor(boolean rangedWeaponHeld) {
         return speedByHeld != null ? speedByHeld.forHeld(rangedWeaponHeld) : speedFeet;

@@ -8,7 +8,8 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 - [x] Joint GameTest: a Battle Map encounter where D20 resolves both sides' attacks; sheet locked for the whole encounter (lead)
 - [ ] **User playtest:** docs/playtest-step4.md
 - [x] User decisions 2026-12-16: shield +2 AC only, flat Power, difficulty scales mob hits, utility throws (step4-plan.md)
-- [ ] Open: mace smash / Density lost under dice; sweeps off everywhere (tell the user in the playtest)
+- [x] Mace smash / Density back as a bonus after the dice (2026-12-17)
+- [ ] Sweeps are off everywhere (tell the user in the playtest)
 - [ ] Step 5 NeoOrigins: research done (docs/research/neoorigins.md); waiting on user decisions there
 - [x] Attack and ability-score rules: AttackResolver, WeaponAttacks, AbilityScoreRules, RollMode.combine (W1, 251 rules tests)
 - [x] Player sheets: stored scores (attachment, kept on death), AC/speed from worn armor, attackWith, sheet sync (W2)
@@ -28,5 +29,5 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 - [ ] Heavy weapons: Disadvantage below STR (melee) / DEX (ranged) 13
 - [ ] Ranged attacks: Disadvantage within 5 ft of an enemy
 - [ ] Ammunition, Loading, Light extra attack, weapon masteries, weapon riders (mace fall damage)
-- [ ] Fly/swim speeds from stat blocks into CombatantStatsEvent (engine now supports them; defaults 60/30 ft)
+- [x] Fly/swim speeds from stat block traits into CombatantStatsEvent (2026-12-17; GameTest)
 - [ ] Stealth: set CombatantStatsEvent surprised / initiative advantage from Hide and Stealth checks

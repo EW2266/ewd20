@@ -73,4 +73,27 @@ public final class BattleMapCompatGameTests {
         }
         helper.succeed();
     }
+
+    /** Fly / swim speeds come from the stat block's traits; without one the engine defaults stay. */
+    @GameTest(template = "arena_9x5x9")
+    public static void flyAndSwimSpeedsFromStatBlocks(GameTestHelper helper) {
+        var vex = helper.spawnWithNoFreeWill(EntityType.VEX, new BlockPos(2, 2, 2));
+        var cod = helper.spawnWithNoFreeWill(EntityType.COD, new BlockPos(6, 2, 6));
+        var zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        try {
+            CombatantStatsEvent v = NeoForge.EVENT_BUS.post(new CombatantStatsEvent(vex, 0, 0, 30, 60, 30, false, false));
+            helper.assertValueEqual(v.getFlySpeedFeet(), 30, "vex.json: Fly 30 ft");
+            helper.assertValueEqual(v.getSwimSpeedFeet(), 30, "vex has no swim trait: engine default stays");
+            CombatantStatsEvent c = NeoForge.EVENT_BUS.post(new CombatantStatsEvent(cod, 0, 0, 30, 60, 30, false, false));
+            helper.assertValueEqual(c.getSwimSpeedFeet(), 10, "cod.json: Swim 10 ft");
+            CombatantStatsEvent z = NeoForge.EVENT_BUS.post(new CombatantStatsEvent(zombie, 0, 0, 30, 60, 30, false, false));
+            helper.assertValueEqual(z.getFlySpeedFeet(), 60, "zombie: no fly trait");
+            helper.assertValueEqual(z.getSwimSpeedFeet(), 30, "zombie: no swim trait");
+        } finally {
+            vex.discard();
+            cod.discard();
+            zombie.discard();
+        }
+        helper.succeed();
+    }
 }
