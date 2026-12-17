@@ -4,7 +4,10 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 (`~/ew-mods/ewbattlemap/docs/tasks.md`; history of the rules work is there, milestones M2–M2c).
 
 ## Step 4 (run 13, doing) — plan: docs/step4-plan.md
-- [ ] Real-time dice attacks: every melee/projectile hit rolls d20 vs AC, damage dice (W4, server/combat)
+- [x] Real-time dice attacks: every melee/projectile hit rolls d20 vs AC, damage dice (W4, server/combat, 14 GameTests)
+- [x] Joint GameTest: a Battle Map encounter where D20 resolves both sides' attacks; sheet locked for the whole encounter (lead)
+- [ ] **User playtest:** docs/playtest-step4.md
+- [ ] User decisions: shield counted twice, Power scaling, difficulty, mace smash/Density, player snowballs (step4-plan.md)
 - [x] Attack and ability-score rules: AttackResolver, WeaponAttacks, AbilityScoreRules, RollMode.combine (W1, 251 rules tests)
 - [x] Player sheets: stored scores (attachment, kept on death), AC/speed from worn armor, attackWith, sheet sync (W2)
 - [x] Character sheet screen (key K) with standard array / point buy editor (W3) — needs a user playtest

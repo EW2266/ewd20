@@ -23,8 +23,11 @@ Never leave a game or server running.
 
 ## Layout and checks
 - `src/main/java/io/github/ew2266/d20/`: `rules/` (pure Java, no game imports, enforced by `RulesPurityTest`: dice,
-  sheet, combat, data/equipment), `server/data` (stat block + equipment datapack loaders), `server/sheet` (sheet
-  payloads), `server/service` (`D20Services`), `gametest/` (data GameTests).
+  sheet, combat, data/equipment), `server/data` (stat block + equipment datapack loaders), `server/sheet` (stored
+  scores, `PlayerSheetService`, sheet sync), `server/combat` (real-time dice resolver on `LivingIncomingDamageEvent`),
+  `server/service` (`D20Services`), `client/sheet` (sheet screen, key K), `compat/battlemap` (EW's Battle Map
+  integration, loaded reflectively; excluded from the build when the engine jar is missing or with `-Pno_battlemap`),
+  `gametest/` (data, sheet, combat GameTests).
 - Data: `src/main/resources/data/ewd20/ewd20/{stat_block,weapon,armor}/` (format: `docs/data-format.md`).
 - Checks: `tools/gradle.sh build` (compile + JUnit) and `tools/gradle.sh runGameTestServer`; the lock is shared with
   the engine. A mod-loading crash still prints BUILD SUCCESSFUL: look for `All N required tests passed`.

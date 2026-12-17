@@ -46,8 +46,12 @@ public final class SheetCombatTracker {
         if (attacker instanceof ServerPlayer p) LAST_COMBAT_TICK.put(p.getUUID(), now);
     }
 
-    /** Hurt by or hurt a living entity within the last {@link #COMBAT_TICKS} ticks. */
+    /**
+     * In a turn-based encounter (EW's Battle Map, through {@code D20Services.inEncounter}), or hurt by or hurt a living
+     * entity within the last {@link #COMBAT_TICKS} ticks.
+     */
     public static boolean inCombat(ServerPlayer player) {
+        if (io.github.ew2266.d20.server.service.D20Services.inEncounter(player)) return true;
         Integer last = LAST_COMBAT_TICK.get(player.getUUID());
         if (last == null) return false;
         int elapsed = player.server.getTickCount() - last;

@@ -1,0 +1,120 @@
+package io.github.ew2266.d20.compat.battlemap;
+
+import io.github.ew2266.battlemap.api.BattleMapApi;
+import io.github.ew2266.battlemap.api.event.EncounterEvent;
+import io.github.ew2266.d20.D20Mod;
+import io.github.ew2266.d20.gametest.TestPlayers;
+import io.github.ew2266.d20.rules.dice.Rng;
+import io.github.ew2266.d20.server.combat.CombatRng;
+import io.github.ew2266.d20.server.service.D20Services;
+import io.github.ew2266.d20.server.sheet.SheetCombatTracker;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Both mods in one real fight: a Battle Map encounter (entities tagged with the engine's GameTest group prefix
+ * {@code ewbattlemap.enctest.}) where D20's dice resolve the hits. Player's turn: a scripted hit deals dice damage and
+ * spends the action. Zombie's turn: a scripted miss still ends the zombie's turn early (attack observed → grace →
+ * turn over), well before the mob turn tick limit.
+ */
+@GameTestHolder(D20Mod.MODID)
+@PrefixGameTestTemplate(false)
+public final class JointEncounterGameTests {
+    /** Engine GameTest group tag: opts entities into encounters on a GameTest server (EncounterManager.TEST_TAG_PREFIX). */
+    private static final String GROUP = "ewbattlemap.enctest.d20.joint";
+    private static final Set<UUID> ACTION_SPENT = ConcurrentHashMap.newKeySet();
+    private static boolean listening;
+
+    private JointEncounterGameTests() { }
+
+    private static synchronized void listen() {
+        if (listening) return;
+        listening = true;
+        NeoForge.EVENT_BUS.addListener((EncounterEvent.ActionSpent e) -> ACTION_SPENT.add(e.getEntity().getUUID()));
+    }
+
+    /** Every d20 shows {@code face}; other dice show 1. Counts d20 rolls. */
+    private static Rng d20s(int face, AtomicInteger count) {
+        return sides -> {
+            if (sides == 20) { count.incrementAndGet(); return face; }
+            return 1;
+        };
+    }
+
+    @GameTest(template = "arena_9x5x9", timeoutTicks = 900)
+    public static void diceInsideBattleMapTurns(GameTestHelper helper) {
+        listen();
+        ServerPlayer player = TestPlayers.survival(helper);
+        player.addTag(GROUP);
+        // Mock players are never ticked, so vanilla's 60-tick spawn protection (ServerPlayer.java:195, checked at :794
+        // before the damage event) would never run out and the zombie's hits would be dropped before D20 sees them.
+        net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(ServerPlayer.class, player, 0, "spawnInvulnerableTime");
+        Vec3 p = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(3, 1, 4)));
+        player.moveTo(p.x, p.y, p.z, 0, 0);
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 1, 4));
+        zombie.addTag(GROUP);
+        zombie.setTarget(player);
+
+        AtomicInteger hitRolls = new AtomicInteger();
+        AtomicInteger zombieRolls = new AtomicInteger();
+        CombatRng.overrideForTarget(zombie, d20s(19, hitRolls)); // the player's swing at the zombie hits
+        CombatRng.overrideForTarget(player, d20s(1, zombieRolls)); // the zombie's attacks on the player miss
+        int[] phase = {0};
+        float[] zombieHealth = {0};
+        long[] zombieTurnStart = {-1};
+        helper.onEachTick(() -> {
+            try {
+                if (phase[0] == 0 && BattleMapApi.isActing(player)) {
+                    helper.assertTrue(D20Services.inEncounter(player) && SheetCombatTracker.inCombat(player),
+                        "in an encounter: the sheet must be locked");
+                    zombieHealth[0] = zombie.getHealth();
+                    player.attack(zombie);
+                    float lost = zombieHealth[0] - zombie.getHealth();
+                    // Unarmed Strike: 1 + STR modifier, no dice (sheet value, not hard-coded).
+                    int expected = 1 + D20Services.sheets().sheetFor(player)
+                        .abilityModifier(io.github.ew2266.d20.rules.sheet.Ability.STR);
+                    helper.assertTrue(hitRolls.get() >= 1, "the player's attack should be rolled by D20");
+                    helper.assertTrue(lost == expected, "unarmed hit should deal " + expected + ", lost " + lost);
+                    helper.assertTrue(ACTION_SPENT.contains(player.getUUID()), "the attack should spend the action");
+                    player.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "ewbattlemap endturn");
+                    phase[0] = 1;
+                } else if (phase[0] == 1 && BattleMapApi.isActing(zombie)) {
+                    zombieTurnStart[0] = helper.getTick();
+                    phase[0] = 2;
+                } else if (phase[0] == 2 && !BattleMapApi.isActing(zombie)) {
+                    long took = helper.getTick() - zombieTurnStart[0];
+                    helper.assertTrue(zombieRolls.get() >= 1, "the zombie should have attacked (and been rolled) on its turn");
+                    helper.assertTrue(player.getHealth() == player.getMaxHealth(), "a natural 1 misses: no damage");
+                    helper.assertTrue(took < 50, "a missed attack still ends the mob's turn early, took " + took + " ticks");
+                    phase[0] = 3;
+                    cleanup(player, zombie);
+                    helper.succeed();
+                }
+            } catch (RuntimeException e) {
+                phase[0] = 3;
+                cleanup(player, zombie);
+                throw e;
+            }
+        });
+    }
+
+    private static void cleanup(ServerPlayer player, Zombie zombie) {
+        CombatRng.clearOverride(zombie);
+        CombatRng.clearOverride(player);
+        var players = player.getServer().getPlayerList();
+        if (players.getPlayer(player.getUUID()) == player) players.remove(player);
+        zombie.discard();
+    }
+}

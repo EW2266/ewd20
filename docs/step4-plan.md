@@ -48,3 +48,27 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
 - A GameTest run counts only if the output has `All N required tests passed`; Gradle's BUILD SUCCESSFUL is not enough.
 - Verify Minecraft/NeoForge APIs in `~/ew-mods/ewbattlemap/build/mcsrc/` (decompiled 1.21.1 sources); cite file:line.
 - Rules come from `docs/reference/srd-5.2.1.txt`; cite section and line.
+
+## Results (2026-12-16, run 13)
+- Checks: 270 JUnit (251 rules); GameTests 38/38 with EW's Battle Map, 34/34 without (`-Pno_battlemap`); the client
+  reaches the title screen with both mods and no errors. Screen and feel: user playtest, `docs/playtest-step4.md`.
+- Lead integration after the workers: `ScoreDraft` uses `AbilityScoreRules` (no duplicate cost table); lang keys from
+  W2/W4 added; `D20Services.inEncounter` hook (filled by compat from `BattleMapApi.encounterOf`) so the sheet stays
+  locked for a whole encounter, not just 10 s after a hit; `JointEncounterGameTests` (player hit with dice + action
+  spent; zombie's scripted miss still ends its turn early). Mock players never tick, so the joint test clears vanilla's
+  60-tick spawn protection by reflection.
+- D20 hooks `LivingIncomingDamageEvent` at LOW, not the engine's `EncounterAttackEvent`, because it must work without
+  the engine. The engine's own cancels (off-turn attacks) are not received, so they are never rolled.
+- GameTest classes in `compat/` ship in the jar but are inert in production (`GameTestHooks.isGametestEnabled` is false
+  when `FMLLoader.isProduction()`, GameTestHooks.java:32-33).
+
+## Open decisions for the user (from the workers)
+- Shields count twice: AC includes +2, and a vanilla shield block still cancels a "hit" afterwards.
+- Enchantment bonus follows vanilla: Power scales with arrow speed (full-draw Power V ≈ +9 vs Sharpness V +3); melee
+  enchant bonus scales with charge (dice don't).
+- Difficulty no longer scales mob damage to players; mace smash and Density are lost; sweeps are off everywhere.
+- Not rolled (stay vanilla): player snowballs/eggs/wind charges, SAVE attacks (ghast fireball), mobs without a stat
+  block. A drowned's thrown trident misses beyond 60 ft; skeleton `sharpshooter_instinct` not applied.
+- Weak swing inside Battle Map turns: an off-turn click could reset the charge so the player's one attack rolls at −5
+  with disadvantage (needs playtest).
+

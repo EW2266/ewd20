@@ -1,5 +1,6 @@
 package io.github.ew2266.d20.compat.battlemap;
 
+import io.github.ew2266.battlemap.api.BattleMapApi;
 import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
 import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.rules.sheet.Ability;
@@ -26,6 +27,8 @@ public final class BattleMapCompat {
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onCombatantStats);
+        // Score changes stay locked for the whole encounter (turns can be much longer than the 10 s hit window).
+        D20Services.registerEncounterCheck(p -> BattleMapApi.encounterOf(p).isPresent());
         D20Mod.LOGGER.info("EW's D20: EW's Battle Map found, supplying initiative and speed");
     }
 
