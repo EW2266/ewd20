@@ -26,7 +26,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 /**
  * Both mods in one real fight: a Battle Map encounter (entities tagged with the engine's GameTest group prefix
  * {@code ewbattlemap.enctest.}) where D20's dice resolve the hits. Player's turn: a scripted hit deals dice damage and
- * spends the action. Zombie's turn: a scripted miss still ends the zombie's turn early (attack observed → grace →
+ * spends the action. Zombie's turn (either may go first): a scripted miss still ends the zombie's turn early (attack observed → grace →
  * turn over), well before the mob turn tick limit.
  */
 @GameTestHolder(D20Mod.MODID)
@@ -62,7 +62,8 @@ public final class JointEncounterGameTests {
         // before the damage event) would never run out and the zombie's hits would be dropped before D20 sees them.
         net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(ServerPlayer.class, player, 0, "spawnInvulnerableTime");
         Vec3 p = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(3, 1, 4)));
-        player.moveTo(p.x, p.y, p.z, 0, 0);
+        player.moveTo(p.x, p.y, p.z, -90, 0); // facing the zombie (+x): not surprised
+        player.setYHeadRot(-90);
         Zombie zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 1, 4));
         zombie.addTag(GROUP);
         zombie.setTarget(player);
@@ -71,12 +72,18 @@ public final class JointEncounterGameTests {
         AtomicInteger zombieRolls = new AtomicInteger();
         CombatRng.overrideForTarget(zombie, d20s(19, hitRolls)); // the player's swing at the zombie hits
         CombatRng.overrideForTarget(player, d20s(1, zombieRolls)); // the zombie's attacks on the player miss
-        int[] phase = {0};
+        // Either side may act first (initiative). Each side's FIRST turn is checked once; done when both were.
+        boolean[] playerChecked = {false};
+        boolean[] zombieChecked = {false};
+        boolean[] finished = {false};
         float[] zombieHealth = {0};
         long[] zombieTurnStart = {-1};
+        int[] rollsBefore = {0};
         helper.onEachTick(() -> {
+            if (finished[0]) return;
             try {
-                if (phase[0] == 0 && BattleMapApi.isActing(player)) {
+                if (zombieTurnStart[0] < 0 && !BattleMapApi.isActing(zombie)) rollsBefore[0] = zombieRolls.get();
+                if (!playerChecked[0] && BattleMapApi.isActing(player)) {
                     helper.assertTrue(D20Services.inEncounter(player) && SheetCombatTracker.inCombat(player),
                         "in an encounter: the sheet must be locked");
                     zombieHealth[0] = zombie.getHealth();
@@ -89,21 +96,24 @@ public final class JointEncounterGameTests {
                     helper.assertTrue(lost == expected, "unarmed hit should deal " + expected + ", lost " + lost);
                     helper.assertTrue(ACTION_SPENT.contains(player.getUUID()), "the attack should spend the action");
                     player.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "ewbattlemap endturn");
-                    phase[0] = 1;
-                } else if (phase[0] == 1 && BattleMapApi.isActing(zombie)) {
-                    zombieTurnStart[0] = helper.getTick();
-                    phase[0] = 2;
-                } else if (phase[0] == 2 && !BattleMapApi.isActing(zombie)) {
+                    playerChecked[0] = true;
+                } else if (!zombieChecked[0] && zombieTurnStart[0] < 0 && BattleMapApi.isActing(zombie)) {
+                    zombieTurnStart[0] = helper.getTick(); // rollsBefore is from the previous tick: the zombie may
+                                                           // attack in the same tick its turn starts
+                } else if (!zombieChecked[0] && zombieTurnStart[0] >= 0 && !BattleMapApi.isActing(zombie)) {
                     long took = helper.getTick() - zombieTurnStart[0];
-                    helper.assertTrue(zombieRolls.get() >= 1, "the zombie should have attacked (and been rolled) on its turn");
+                    helper.assertTrue(zombieRolls.get() > rollsBefore[0], "the zombie should have attacked (and been rolled) on its turn");
                     helper.assertTrue(player.getHealth() == player.getMaxHealth(), "a natural 1 misses: no damage");
                     helper.assertTrue(took < 50, "a missed attack still ends the mob's turn early, took " + took + " ticks");
-                    phase[0] = 3;
+                    zombieChecked[0] = true;
+                }
+                if (playerChecked[0] && zombieChecked[0]) {
+                    finished[0] = true;
                     cleanup(player, zombie);
                     helper.succeed();
                 }
             } catch (RuntimeException e) {
-                phase[0] = 3;
+                finished[0] = true;
                 cleanup(player, zombie);
                 throw e;
             }

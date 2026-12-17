@@ -28,3 +28,5 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 - [ ] Heavy weapons: Disadvantage below STR (melee) / DEX (ranged) 13
 - [ ] Ranged attacks: Disadvantage within 5 ft of an enemy
 - [ ] Ammunition, Loading, Light extra attack, weapon masteries, weapon riders (mace fall damage)
+- [ ] Fly/swim speeds from stat blocks into CombatantStatsEvent (engine now supports them; defaults 60/30 ft)
+- [ ] Stealth: set CombatantStatsEvent surprised / initiative advantage from Hide and Stealth checks
