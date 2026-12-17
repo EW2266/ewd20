@@ -68,7 +68,10 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
 - Power: flat like Sharpness (0.5 per level, Power V = +2.5), not scaled by arrow speed.
 - Difficulty: mob dice damage on players is scaled by vanilla's own function (Easy min(a/2+1, a), Hard ×1.5,
   Peaceful 0).
-- Player snowballs/eggs: "count as using an item, knockback only"; wind charge: a saving throw. Details pending.
+- Player snowballs, eggs, wind charges (`server/combat/UtilityThrows`): an improvised thrown attack roll (20/60 ft). A hit
+  keeps vanilla damage (0; 3 to a blaze; 1 for a wind charge). The push is a STR save vs DC 8 + thrower's PB + DEX:
+  snowball/egg on a hit (success = no knockback); wind charge for every creature in the burst (success = no push; a
+  creature the charge missed is not pushed; the thrower's own push, wind charge jumping, stays vanilla).
 
 ## Open decisions for the user (from the workers; first three answered above)
 - Shields count twice: AC includes +2, and a vanilla shield block still cancels a "hit" afterwards.

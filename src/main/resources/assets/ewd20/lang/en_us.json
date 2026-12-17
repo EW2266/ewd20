@@ -61,5 +61,8 @@
   "ewd20.combat.critical_hit": "critical hit, %1$s %2$s",
   "ewd20.combat.miss": "miss",
   "ewd20.combat.out_of_range": "%1$s: out of range (%2$s ft)",
-  "ewd20.combat.incoming": "%1$s: %2$s"
+  "ewd20.combat.incoming": "%1$s: %2$s",
+  "ewd20.combat.push_save": "%1$s: %2$s STR save %3$s %4$s %5$s = %6$s vs DC %7$s — %8$s",
+  "ewd20.combat.push_resisted": "holds its ground",
+  "ewd20.combat.pushed": "pushed"
 }

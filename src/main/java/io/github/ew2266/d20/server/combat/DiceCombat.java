@@ -209,6 +209,16 @@ public final class DiceCombat {
             log(hit, target, describe(result, 0, 0));
             return new Resolution(Status.MISS, hit.kind(), hit.attacker(), profile, result, weakSwing, distanceFeet, 0, 0);
         }
+        if (hit.attacker() instanceof ServerPlayer thrower && UtilityThrows.isUtilityThrow(hit.projectile())) {
+            // A hit keeps vanilla's damage (0; 3 to a blaze; 1 for a wind charge). Snowball/egg: the target saves
+            // against the knockback now; a wind charge's push is saved against in its burst (UtilityThrows).
+            float amount = event.getAmount();
+            log(hit, target, describe(result, 0, amount) + " (utility throw, vanilla damage)");
+            if (!(hit.projectile() instanceof net.minecraft.world.entity.projectile.windcharge.WindCharge)) {
+                UtilityThrows.knockbackSave(rng, thrower, target, profile.name());
+            }
+            return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, false, distanceFeet, 0, amount);
+        }
         float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0 : enchantmentBonus(hit, target, source, swing);
         float amount = result.damageDealt() + bonus;
         // User decision 2026-12-16: difficulty still scales hits on players, with vanilla's own function (Easy
@@ -245,7 +255,8 @@ public final class DiceCombat {
             return isAny(source, MELEE_TYPES) ? new Hit(Kind.MELEE, attacker, null) : null;
         }
         if (direct instanceof Projectile projectile && isAny(source, PROJECTILE_TYPES)) {
-            if (attacker instanceof Player && !(projectile instanceof AbstractArrow)) return null;
+            if (attacker instanceof Player && !(projectile instanceof AbstractArrow)
+                && !UtilityThrows.isUtilityThrow(projectile)) return null;
             return new Hit(Kind.PROJECTILE, attacker, projectile);
         }
         return null;
@@ -280,6 +291,11 @@ public final class DiceCombat {
                     D20Services.sheets().sheetFor(player).abilities(), false);
             }
             return profile;
+        }
+        if (UtilityThrows.isUtilityThrow(hit.projectile())) {
+            // Snowball, egg, wind charge: an improvised thrown attack (user decision 2026-12-16; UtilityThrows).
+            return WeaponAttacks.improvised(hit.projectile().getName().getString(), "bludgeoning",
+                D20Services.sheets().sheetFor(player).abilities(), true);
         }
         if (!(hit.projectile() instanceof AbstractArrow arrow)) return null;
         // AbstractArrow remembers the launcher in firedFromWeapon (AbstractArrow.java:73, 97-102; getWeaponItem L499-500);
@@ -359,6 +375,11 @@ public final class DiceCombat {
     /** Damage containers of hits resolved by dice (HIT), so the shield listener can tell them apart. */
     private static final java.util.Map<DamageContainer, Boolean> ROLLED =
         java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** True if {@code projectile} already missed {@code target} (its attack roll failed or it was out of range). */
+    public static boolean missed(Projectile projectile, Entity target) {
+        return MISSED.get(projectile) == target;
+    }
 
     /** True if this hit was resolved by dice (a shield's +2 AC already counted). */
     public static boolean wasRolled(DamageContainer container) {

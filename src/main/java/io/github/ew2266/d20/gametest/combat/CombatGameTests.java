@@ -460,15 +460,6 @@ public final class CombatGameTests {
                 check(helper, !e.isCanceled() && e.getAmount() == VANILLA_AMOUNT, source.getMsgId() + " untouched");
                 check(helper, rng.rolledSides.isEmpty(), source.getMsgId() + " rolls nothing");
             }
-            // A player's snowball is not an attack (only arrows, bolts and tridents are).
-            Snowball ball = new Snowball(helper.getLevel(), player);
-            try {
-                Resolution r = DiceCombat.handle(event(zombie, ball.damageSources().thrown(ball, player)),
-                    new ScriptedRng(1, 20), null);
-                helper.assertValueEqual(r.status(), Status.VANILLA, "player snowball stays vanilla");
-            } finally {
-                ball.discard();
-            }
             // A target without a stat block file (armor stand): vanilla.
             LivingEntity stand = helper.spawn(EntityType.ARMOR_STAND, POS.east());
             try {
@@ -587,6 +578,119 @@ public final class CombatGameTests {
                     "a rolled hit goes through the raised shield (health " + before + " -> " + player.getHealth() + ")");
             } finally {
                 CombatRng.clearOverride(player);
+            }
+        });
+    }
+
+    // ---- utility throws (user decision 2026-12-16) --------------------------------------------------------------
+
+    /** Snowball: attack roll; a hit keeps 0 damage and the target saves (STR) against the knockback; a miss cancels. */
+    @GameTest(template = ARENA)
+    public static void snowballRollsThenSaves(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            Vec3 at = zombie.position();
+            player.moveTo(at.x - 3, at.y, at.z);
+            int dc = io.github.ew2266.d20.server.combat.UtilityThrows.saveDc(player);
+            int strSave = statBlock(helper, zombie).savingThrowBonus(Ability.STR);
+            check(helper, 20 + strSave >= dc && 1 + strSave < dc, "setup: a natural 20 saves, a 1 fails (DC " + dc + ")");
+            Snowball ball = new Snowball(helper.getLevel(), player);
+            try {
+                // Hit (19), save fails (1): 0 damage, knockback stays.
+                LivingIncomingDamageEvent e = new LivingIncomingDamageEvent(zombie,
+                    new DamageContainer(ball.damageSources().thrown(ball, player), 0.0F));
+                Resolution r = DiceCombat.handle(e, new ScriptedRng(1, 19, 1), null);
+                helper.assertValueEqual(r.status(), Status.HIT, "snowball hits");
+                helper.assertValueEqual(r.attack().profile().name(), "Snowball", "improvised thrown attack");
+                check(helper, !e.isCanceled() && e.getAmount() == 0.0F, "a hit keeps vanilla's 0 damage");
+                check(helper, !io.github.ew2266.d20.server.combat.UtilityThrows.knockbackSuppressed(zombie),
+                    "failed save: pushed");
+
+                // Hit (19), save succeeds (20): knockback suppressed this tick.
+                Snowball ball2 = new Snowball(helper.getLevel(), player);
+                try {
+                    DiceCombat.handle(new LivingIncomingDamageEvent(zombie,
+                        new DamageContainer(ball2.damageSources().thrown(ball2, player), 0.0F)), new ScriptedRng(1, 19, 20), null);
+                    check(helper, io.github.ew2266.d20.server.combat.UtilityThrows.knockbackSuppressed(zombie),
+                        "successful save: no knockback");
+                } finally {
+                    ball2.discard();
+                }
+
+                // Miss (1): cancelled, so no knockback at all.
+                Snowball ball3 = new Snowball(helper.getLevel(), player);
+                try {
+                    LivingIncomingDamageEvent miss = new LivingIncomingDamageEvent(zombie,
+                        new DamageContainer(ball3.damageSources().thrown(ball3, player), 0.0F));
+                    Resolution m = DiceCombat.handle(miss, new ScriptedRng(1, 1), null);
+                    check(helper, m.status() == Status.MISS && miss.isCanceled(), "natural 1 misses");
+                } finally {
+                    ball3.discard();
+                }
+            } finally {
+                ball.discard();
+            }
+        });
+    }
+
+    /** A snowball hit on a blaze keeps vanilla's 3 damage. */
+    @GameTest(template = ARENA)
+    public static void snowballStillHurtsBlazes(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            var blaze = helper.spawnWithNoFreeWill(EntityType.BLAZE, POS.east());
+            Vec3 b = blaze.position();
+            player.moveTo(b.x - 3, b.y, b.z);
+            Snowball ball = new Snowball(helper.getLevel(), player);
+            try {
+                LivingIncomingDamageEvent e = new LivingIncomingDamageEvent(blaze,
+                    new DamageContainer(ball.damageSources().thrown(ball, player), 3.0F));
+                Resolution r = DiceCombat.handle(e, new ScriptedRng(1, 19, 1), null);
+                helper.assertValueEqual(r.status(), Status.HIT, "snowball hits the blaze");
+                helper.assertValueEqual(e.getAmount(), 3.0F, "vanilla 3 damage to a blaze");
+            } finally {
+                ball.discard();
+                blaze.discard();
+            }
+        });
+    }
+
+    /** Wind charge burst: a failed STR save keeps the push, a success cancels it; a missed target and the thrower. */
+    @GameTest(template = ARENA)
+    public static void windChargePushIsASave(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            Vec3 at = zombie.position();
+            player.moveTo(at.x - 3, at.y, at.z);
+            net.minecraft.world.entity.projectile.windcharge.WindCharge charge =
+                new net.minecraft.world.entity.projectile.windcharge.WindCharge(player, helper.getLevel(), at.x, at.y, at.z);
+            net.minecraft.world.level.Explosion burst = new net.minecraft.world.level.Explosion(helper.getLevel(), charge,
+                at.x, at.y, at.z, 1.2F, false, net.minecraft.world.level.Explosion.BlockInteraction.KEEP);
+            Vec3 push = new Vec3(0, 1, 0);
+            try {
+                CombatRng.overrideForTarget(zombie, new ScriptedRng(1, 1));
+                var fail = new net.neoforged.neoforge.event.level.ExplosionKnockbackEvent(helper.getLevel(), burst, zombie, push);
+                NeoForge.EVENT_BUS.post(fail);
+                helper.assertValueEqual(fail.getKnockbackVelocity(), push, "failed save: pushed");
+
+                CombatRng.overrideForTarget(zombie, new ScriptedRng(1, 20));
+                var saved = new net.neoforged.neoforge.event.level.ExplosionKnockbackEvent(helper.getLevel(), burst, zombie, push);
+                NeoForge.EVENT_BUS.post(saved);
+                helper.assertValueEqual(saved.getKnockbackVelocity(), Vec3.ZERO, "successful save: not pushed");
+
+                var self = new net.neoforged.neoforge.event.level.ExplosionKnockbackEvent(helper.getLevel(), burst, player, push);
+                NeoForge.EVENT_BUS.post(self);
+                helper.assertValueEqual(self.getKnockbackVelocity(), push, "the thrower's own push stays vanilla");
+
+                // The charge's attack roll missed the zombie: no push, no save.
+                CombatRng.overrideForTarget(zombie, new ScriptedRng(1, 1));
+                Resolution m = DiceCombat.handle(new LivingIncomingDamageEvent(zombie,
+                    new DamageContainer(charge.damageSources().windCharge(charge, player), 1.0F)), CombatRng.forTarget(zombie), null);
+                helper.assertValueEqual(m.status(), Status.MISS, "charge misses the zombie");
+                CombatRng.overrideForTarget(zombie, new ScriptedRng(1, 1));
+                var missed = new net.neoforged.neoforge.event.level.ExplosionKnockbackEvent(helper.getLevel(), burst, zombie, push);
+                NeoForge.EVENT_BUS.post(missed);
+                helper.assertValueEqual(missed.getKnockbackVelocity(), Vec3.ZERO, "missed target: not pushed");
+            } finally {
+                CombatRng.clearOverride(zombie);
+                charge.discard();
             }
         });
     }
