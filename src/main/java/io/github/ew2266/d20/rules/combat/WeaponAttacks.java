@@ -13,9 +13,11 @@ public final class WeaponAttacks {
      * uses its melee ability. Attack bonus = ability mod + (proficient ? pb : 0); damage bonus = ability mod.
      * Versatile weapons use their versatile die when {@code otherHandFree}. {@code thrown}: the attack is a throw
      * (ranged, weapon's range); a melee weapon without Thrown thrown, or a ranged weapon used in melee, is improvised.
+     * {@code tier} (data-format.md "tiers": wooden/gold 0 … netherite 4) is added to both the attack bonus and the
+     * damage bonus.
      */
-    public static AttackProfile forWeapon(String name, WeaponDefinition weapon, AbilityScores scores, int proficiencyBonus,
-                                          boolean proficient, boolean otherHandFree, boolean thrown) {
+    public static AttackProfile forWeapon(String name, WeaponDefinition weapon, int tier, AbilityScores scores,
+                                          int proficiencyBonus, boolean proficient, boolean otherHandFree, boolean thrown) {
         throw new UnsupportedOperationException("TODO rules worker");
     }
 

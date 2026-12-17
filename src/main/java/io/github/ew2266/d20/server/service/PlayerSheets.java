@@ -1,9 +1,12 @@
 package io.github.ew2266.d20.server.service;
 
+import io.github.ew2266.d20.rules.combat.AttackProfile;
+import io.github.ew2266.d20.rules.combat.WeaponAttacks;
 import io.github.ew2266.d20.rules.data.equipment.WeaponDefinition;
 import io.github.ew2266.d20.rules.sheet.AbilityScores;
 import io.github.ew2266.d20.rules.sheet.CharacterSheet;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Player character sheets on the server. Implemented by {@code server.sheet} (persistent ability scores + derived
@@ -23,6 +26,14 @@ public interface PlayerSheets {
      */
     boolean isProficient(ServerPlayer player, WeaponDefinition weapon);
 
+    /**
+     * The player's attack with {@code weapon} (an empty stack = Unarmed Strike), as both the sheet's attack lines and
+     * the combat resolver use it, so they always agree: {@code EquipmentRegistry.weaponFor} → weapon + tier (improvised
+     * when it maps to one), ability scores, proficiency bonus, {@link #isProficient}, versatile when the other hand is
+     * empty. {@code thrown}: the weapon is thrown. Enchantment bonuses are NOT included (combat adds them on a hit).
+     */
+    AttackProfile attackWith(ServerPlayer player, ItemStack weapon, boolean thrown);
+
     PlayerSheets NO_OP = new PlayerSheets() {
         @Override
         public CharacterSheet sheetFor(ServerPlayer player) {
@@ -32,5 +43,10 @@ public interface PlayerSheets {
 
         @Override
         public boolean isProficient(ServerPlayer player, WeaponDefinition weapon) { return false; }
+
+        @Override
+        public AttackProfile attackWith(ServerPlayer player, ItemStack weapon, boolean thrown) {
+            return WeaponAttacks.unarmedStrike(AbilityScores.AVERAGE, 2);
+        }
     };
 }

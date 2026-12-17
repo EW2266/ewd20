@@ -115,7 +115,22 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+// EW's Battle Map: optional (soft) dependency. Compiled against its jar, loaded in dev runs and GameTests; at play time
+// D20 only touches it when the mod is installed (D20Mod checks ModList). Build the engine first
+// (~/ew-mods/ewbattlemap: tools/gradle.sh build) or pass -Pbattlemap_jar=/path/to/ewbattlemap.jar.
+// Without the jar (a fresh clone) or with -Pno_battlemap, compat/ is left out and D20 builds and runs standalone.
+def battlemapJar = file(project.findProperty('battlemap_jar') ?: '../ewbattlemap/build/libs/ewbattlemap-0.1.0.jar')
+def withBattlemap = battlemapJar.exists() && !project.hasProperty('no_battlemap')
+if (!withBattlemap) {
+    sourceSets.main.java.exclude('io/github/ew2266/d20/compat/**')
+    logger.lifecycle("ewd20: building WITHOUT EW's Battle Map integration")
+}
+
 dependencies {
+    if (withBattlemap) {
+        compileOnly files(battlemapJar)
+        localRuntime files(battlemapJar)
+    }
     // JUnit 5 for the pure-Java rules/ layer (no Minecraft classes in these tests)
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
     // Gson for the datapack parser tests (server/data); same version Minecraft 1.21.1 ships

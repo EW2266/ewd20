@@ -91,3 +91,11 @@ Rules compatible with fifth edition for Minecraft combat: ability scores, charac
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+# EW's Battle Map: optional. With it installed, D20 supplies initiative and speed for its turn-based encounters.
+[[dependencies.${mod_id}]]
+    modId="ewbattlemap"
+    type="optional"
+    versionRange="*"
+    ordering="NONE"
+    side="BOTH"
