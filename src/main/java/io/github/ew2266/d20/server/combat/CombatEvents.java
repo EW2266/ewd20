@@ -36,6 +36,16 @@ public final class CombatEvents {
         event.setSweeping(false);
     }
 
+    /**
+     * User decision 2026-12-16: a shield is +2 AC only. A hit the dice already resolved against that AC is not blocked
+     * again by vanilla's raised shield (LivingShieldBlockEvent fires right after in LivingEntity.hurt,
+     * LivingEntity.java:1164; CommonHooks.java:1144). Damage the dice don't handle (explosions etc.) blocks as vanilla.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onShieldBlock(net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent event) {
+        if (event.getBlocked() && DiceCombat.wasRolled(event.getDamageContainer())) event.setBlocked(false);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();

@@ -62,7 +62,15 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
 - GameTest classes in `compat/` ship in the jar but are inert in production (`GameTestHooks.isGametestEnabled` is false
   when `FMLLoader.isProduction()`, GameTestHooks.java:32-33).
 
-## Open decisions for the user (from the workers)
+## User decisions (2026-12-16, after step 4)
+- Shield: +2 AC only. A raised shield no longer blocks a hit the dice resolved; other damage (explosions etc.) still
+  blocks as vanilla.
+- Power: flat like Sharpness (0.5 per level, Power V = +2.5), not scaled by arrow speed.
+- Difficulty: mob dice damage on players is scaled by vanilla's own function (Easy min(a/2+1, a), Hard ×1.5,
+  Peaceful 0).
+- Player snowballs/eggs: "count as using an item, knockback only"; wind charge: a saving throw. Details pending.
+
+## Open decisions for the user (from the workers; first three answered above)
 - Shields count twice: AC includes +2, and a vanilla shield block still cancels a "hit" afterwards.
 - Enchantment bonus follows vanilla: Power scales with arrow speed (full-draw Power V ≈ +9 vs Sharpness V +3); melee
   enchant bonus scales with charge (dice don't).

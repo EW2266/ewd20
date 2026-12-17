@@ -99,6 +99,13 @@ public final class CombatGameTests {
         return new LivingIncomingDamageEvent(target, new DamageContainer(source, VANILLA_AMOUNT));
     }
 
+    /** Dice damage on a player after vanilla's difficulty scaling (user decision 2026-12-16). */
+    private static float scaled(ServerPlayer player, LivingIncomingDamageEvent e, float raw) {
+        DamageSource source = e.getSource();
+        return Math.max(0.0F, source.type().scaling().getScalingFunction()
+            .scaleDamage(source, player, raw, player.level().getDifficulty()));
+    }
+
     private static SwingTracker.Swing swing(Entity target, float charge) {
         return new SwingTracker.Swing(target, charge, 0);
     }
@@ -193,13 +200,13 @@ public final class CombatGameTests {
             helper.assertValueEqual(r.attack().roll().total(), 19 + slamBonus, "Slam total");
             helper.assertValueEqual(r.attack().targetArmorClass(), ac, "player AC from the sheet");
             // Slam 1d4 + STR, every die 3.
-            helper.assertValueEqual(hit.getAmount(), (float) Math.max(0, 3 + sb.abilityModifier(Ability.STR)),
+            helper.assertValueEqual(hit.getAmount(), scaled(player, hit, Math.max(0, 3 + sb.abilityModifier(Ability.STR))),
                 "Slam damage");
 
             LivingIncomingDamageEvent crit = event(player, zombie.damageSources().mobAttack(zombie));
             Resolution c = DiceCombat.handle(crit, new ScriptedRng(3, 20), null);
             helper.assertValueEqual(c.attack().outcome(), AttackOutcome.CRITICAL_HIT, "natural 20 crits the player");
-            helper.assertValueEqual(crit.getAmount(), (float) Math.max(0, 2 * 3 + sb.abilityModifier(Ability.STR)),
+            helper.assertValueEqual(crit.getAmount(), scaled(player, crit, Math.max(0, 2 * 3 + sb.abilityModifier(Ability.STR))),
                 "crit Slam: 1d4 twice + STR once");
 
             LivingIncomingDamageEvent miss = event(player, zombie.damageSources().mobAttack(zombie));
@@ -507,6 +514,79 @@ public final class CombatGameTests {
                 helper.assertValueEqual(other.getHealth(), otherBefore, "a miss deals no damage");
             } finally {
                 other.discard();
+            }
+        });
+    }
+
+    // ---- user decisions 2026-12-16: shield, Power, difficulty ---------------------------------------------------
+
+    /** Difficulty scales a mob's dice damage on a player with vanilla's function; a player's hit on a mob is unscaled. */
+    @GameTest(template = ARENA)
+    public static void difficultyScalesMobHitsOnPlayers(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            StatBlock sb = statBlock(helper, zombie);
+            float raw = Math.max(0, 4 + sb.abilityModifier(Ability.STR)); // Slam 1d4 + STR, every die 4
+            LivingIncomingDamageEvent hit = event(player, zombie.damageSources().mobAttack(zombie));
+            DiceCombat.handle(hit, new ScriptedRng(4, 19), null);
+            float expected = switch (player.level().getDifficulty()) {
+                case PEACEFUL -> 0.0F;
+                case EASY -> Math.min(raw / 2.0F + 1.0F, raw);
+                case NORMAL -> raw;
+                case HARD -> raw * 1.5F;
+            };
+            helper.assertValueEqual(hit.getAmount(), expected, "Slam on " + player.level().getDifficulty());
+        });
+    }
+
+    /** Power is flat (0.5 per level), however fast the arrow flies. */
+    @GameTest(template = ARENA)
+    public static void powerIsFlat(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            Vec3 at = zombie.position();
+            player.moveTo(at.x - 4, at.y, at.z);
+            ItemStack bow = new ItemStack(Items.BOW);
+            bow.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(Enchantments.POWER), 5);
+            for (double speed : new double[] {0.5, 3.0}) {
+                Arrow arrow = new Arrow(helper.getLevel(), player, new ItemStack(Items.ARROW), bow);
+                arrow.setDeltaMovement(speed, 0, 0);
+                try {
+                    Resolution r = DiceCombat.handle(event(zombie, arrow.damageSources().arrow(arrow, player)),
+                        new ScriptedRng(1, 19), null);
+                    helper.assertValueEqual(r.enchantmentBonus(), 2.5F, "Power V at speed " + speed);
+                } finally {
+                    arrow.discard();
+                }
+            }
+        });
+    }
+
+    /** A raised shield does not block a hit the dice resolved (the shield's +2 is in AC). Real hurt path. */
+    @GameTest(template = ARENA)
+    public static void raisedShieldDoesNotBlockRolledHits(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            // Mock players never tick: clear spawn protection (ServerPlayer.java:195, :794).
+            net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(ServerPlayer.class, player, 0,
+                "spawnInvulnerableTime");
+            Vec3 at = zombie.position();
+            player.moveTo(at.x - 1.5, at.y, at.z, -90.0F, 0.0F); // facing +x, toward the zombie
+            player.setYHeadRot(-90.0F);
+            player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            player.startUsingItem(net.minecraft.world.InteractionHand.OFF_HAND);
+            // Blocking needs 5 ticks of use (LivingEntity.java:3335); the mock player never ticks.
+            net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(LivingEntity.class, player,
+                player.getUseItemRemainingTicks() - 10, "useItemRemaining");
+            DamageSource source = zombie.damageSources().mobAttack(zombie);
+            check(helper, player.isBlocking() && player.isDamageSourceBlocked(source),
+                "setup: vanilla would block this hit");
+            CombatRng.overrideForTarget(player, new ScriptedRng(3, 19));
+            try {
+                float before = player.getHealth();
+                boolean hurt = player.hurt(source, 5.0F);
+                check(helper, hurt && player.getHealth() < before,
+                    "a rolled hit goes through the raised shield (health " + before + " -> " + player.getHealth() + ")");
+            } finally {
+                CombatRng.clearOverride(player);
             }
         });
     }

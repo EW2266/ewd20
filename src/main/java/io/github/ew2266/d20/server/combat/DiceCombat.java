@@ -211,7 +211,14 @@ public final class DiceCombat {
         }
         float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0 : enchantmentBonus(hit, target, source, swing);
         float amount = result.damageDealt() + bonus;
+        // User decision 2026-12-16: difficulty still scales hits on players, with vanilla's own function (Easy
+        // min(a/2+1, a), Normal a, Hard a*1.5, Peaceful 0 — per the damage type's scaling; Player.java:936).
+        if (target instanceof Player player) {
+            amount = Math.max(0.0F, source.type().scaling().getScalingFunction()
+                .scaleDamage(source, player, amount, player.level().getDifficulty()));
+        }
         event.setAmount(amount);
+        ROLLED.put(event.getContainer(), Boolean.TRUE);
         // AC replaces armor points: zero the ARMOR reduction (set in actuallyHurt, LivingEntity.java:1787; modifiers
         // run when vanilla sets it, DamageContainer.java:153-163). ENCHANTMENTS (Protection) and MOB_EFFECTS stay.
         event.addReductionModifier(DamageContainer.Reduction.ARMOR, (container, reduction) -> 0.0F);
@@ -349,6 +356,15 @@ public final class DiceCombat {
             .map(sb -> new Defense(sb.armorClass(), sb.damageModifiers())).orElse(null);
     }
 
+    /** Damage containers of hits resolved by dice (HIT), so the shield listener can tell them apart. */
+    private static final java.util.Map<DamageContainer, Boolean> ROLLED =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** True if this hit was resolved by dice (a shield's +2 AC already counted). */
+    public static boolean wasRolled(DamageContainer container) {
+        return ROLLED.containsKey(container);
+    }
+
     // ---- enchantments ---------------------------------------------------------------------------------------------
 
     /**
@@ -379,7 +395,8 @@ public final class DiceCombat {
         } else if (hit.projectile() instanceof AbstractArrow arrow) {
             weapon = arrow.getWeaponItem();
             base = (float) arrow.getBaseDamage();
-            scale = (float) arrow.getDeltaMovement().length();
+            // User decision 2026-12-16: Power is flat like Sharpness (0.5 per level, Enchantments.java:851-857), not
+            // scaled by arrow speed as vanilla does (AbstractArrow.java:355-363).
         } else {
             return 0;
         }
