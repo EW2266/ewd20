@@ -31,3 +31,10 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 - [ ] Ammunition, Loading, Light extra attack, weapon masteries, weapon riders (mace fall damage)
 - [x] Fly/swim speeds from stat block traits into CombatantStatsEvent (2026-12-17; GameTest)
 - [ ] Stealth: set CombatantStatsEvent surprised / initiative advantage from Hide and Stealth checks
+
+## Action bar rules (2026-12-18, engine plan: ewbattlemap/docs/proposals/action-bar-plan.md)
+- [x] Off-hand attack only with Light weapons in both hands (SRD L20340-20349); no positive ability modifier on its
+      damage; Disadvantage on attacks against a Dodging creature (SRD L33371-33378)
+- User decision: no vanilla weapon is Light for now, so off-hand attacks are refused while D20 is installed
+- [ ] Not modelled: Dodge's "can see the attacker", losing Dodge when Incapacitated or at Speed 0, Advantage on DEX
+      saves while Dodging, Two-Weapon Fighting feat (no feats yet)
