@@ -90,6 +90,43 @@ public final class WeaponAttacks {
         return rangedWeapon ? dex : str;
     }
 
+    // ---- two-weapon fighting (SRD 5.2.1 Weapons, Properties, "Light", srd-5.2.1.txt L20340-20349) -----------------
+
+    /**
+     * Whether the extra (off-hand, Bonus Action) attack is allowed: both hands hold a weapon with the Light property
+     * ("attack with a Light weapon ... That extra attack must be made with a different Light weapon", L20342-20346).
+     * Null (no weapon data) never qualifies; an empty hand is the Unarmed Strike, which is not Light.
+     */
+    public static boolean canMakeOffHandAttack(WeaponDefinition mainHand, WeaponDefinition offHand) {
+        return mainHand != null && offHand != null
+            && mainHand.has(WeaponProperty.LIGHT) && offHand.has(WeaponProperty.LIGHT);
+    }
+
+    /**
+     * The ability modifier a MELEE attack with {@code weapon} adds to damage, matching {@link #forWeapon},
+     * {@link #improvised} and {@link #unarmedStrike}: Finesse the higher of STR/DEX, everything else STR (a ranged
+     * weapon swung in melee is improvised, STR). {@code weapon} may be null (no data: improvised).
+     */
+    public static int meleeDamageAbilityModifier(WeaponDefinition weapon, AbilityScores scores) {
+        Objects.requireNonNull(scores, "scores");
+        int str = scores.modifier(Ability.STR);
+        boolean realMelee = weapon != null && weapon.category() != WeaponCategory.IMPROVISED
+            && weapon.category() != WeaponCategory.UNARMED && weapon.category() != WeaponCategory.SIMPLE_RANGED
+            && weapon.category() != WeaponCategory.MARTIAL_RANGED;
+        if (realMelee && weapon.has(WeaponProperty.FINESSE)) return Math.max(str, scores.modifier(Ability.DEX));
+        return str;
+    }
+
+    /**
+     * The off-hand attack's profile: "you don't add your ability modifier to the extra attack's damage unless that
+     * modifier is negative" (L20346-20349). A positive {@code abilityModifier} is taken back out of the damage bonus;
+     * the tier bonus and the attack roll are unchanged.
+     */
+    public static AttackProfile offHandAttack(AttackProfile profile, int abilityModifier) {
+        Objects.requireNonNull(profile, "profile");
+        return abilityModifier > 0 ? profile.withDamageBonusDelta(-abilityModifier) : profile;
+    }
+
     /** Unarmed Strike (SRD L34496-34509): STR mod + pb to hit, damage 1 + STR mod bludgeoning (no dice). */
     public static AttackProfile unarmedStrike(AbilityScores scores, int proficiencyBonus) {
         Objects.requireNonNull(scores, "scores");

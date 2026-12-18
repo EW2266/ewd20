@@ -200,7 +200,12 @@ public final class DiceCombat {
             rangeMode = mode.get();
         }
         if (weakSwing) profile = profile.withAttackBonusDelta(-WEAK_SWING_PENALTY);
-        RollMode mode = RollMode.combine(rangeMode, weakSwing ? RollMode.DISADVANTAGE : RollMode.NORMAL);
+        // Dodge (SRD 5.2.1 Rules Glossary "Dodge [Action]", srd-5.2.1.txt L33371-33378): attack rolls against a
+        // Dodging creature have Disadvantage. The "can see the attacker" / Incapacitated / Speed 0 conditions are not
+        // modelled here (D20 has no conditions yet); the integrating mod decides who is Dodging.
+        boolean dodging = D20Services.isDodging(target);
+        RollMode mode = RollMode.combine(rangeMode, weakSwing ? RollMode.DISADVANTAGE : RollMode.NORMAL,
+            dodging ? RollMode.DISADVANTAGE : RollMode.NORMAL);
 
         AttackResult result = AttackResolver.resolve(rng, profile, mode, defense.armorClass(), defense.modifiers());
         if (!result.isHit()) {
@@ -291,6 +296,12 @@ public final class DiceCombat {
                 profile = WeaponAttacks.improvised(profile.name(), "bludgeoning",
                     D20Services.sheets().sheetFor(player).abilities(), false);
             }
+            if (D20Services.isOffHandAttack(player)) {
+                // The integrating mod swaps the hands for the off-hand hit, so the main hand is the off-hand weapon.
+                WeaponMatch match = EquipmentRegistry.weaponFor(weapon);
+                profile = WeaponAttacks.offHandAttack(profile, WeaponAttacks.meleeDamageAbilityModifier(
+                    match == null ? null : match.weapon(), D20Services.sheets().sheetFor(player).abilities()));
+            }
             return profile;
         }
         if (UtilityThrows.isUtilityThrow(hit.projectile())) {
@@ -336,9 +347,13 @@ public final class DiceCombat {
             AttackProfile profile = WeaponAttacks.forWeapon(name, w, match.tier(), statBlock.abilities(),
                 statBlock.proficiencyBonus(), true, otherHandFree, thrown);
             if (melee && profile.ranged()) {
-                return WeaponAttacks.improvised(name, "bludgeoning", statBlock.abilities(), false);
+                return offHand(attacker, WeaponAttacks.improvised(name, "bludgeoning", statBlock.abilities(), false),
+                    WeaponAttacks.meleeDamageAbilityModifier(null, statBlock.abilities()));
             }
-            if (melee || profile.ranged()) return profile;
+            if (melee) {
+                return offHand(attacker, profile, WeaponAttacks.meleeDamageAbilityModifier(w, statBlock.abilities()));
+            }
+            if (profile.ranged()) return profile;
             // A projectile from a weapon that gives no ranged profile: use the stat block's ranged attack.
         }
         AttackDef.Kind wanted = melee ? AttackDef.Kind.MELEE : AttackDef.Kind.RANGED;
@@ -348,10 +363,19 @@ public final class DiceCombat {
             Integer normal = attack.range() == null ? null : attack.range().normalFeet();
             Integer longRange = attack.range() == null ? null : attack.range().longFeet();
             String type = attack.damageType() != null ? attack.damageType() : "bludgeoning";
-            return WeaponAttacks.creatureAttack(attack.name(), !melee, mod, attack.toHit(), attack.damage(), type,
-                statBlock.proficiencyBonus(), normal, longRange);
+            AttackProfile profile = WeaponAttacks.creatureAttack(attack.name(), !melee, mod, attack.toHit(),
+                attack.damage(), type, statBlock.proficiencyBonus(), normal, longRange);
+            return melee ? offHand(attacker, profile, mod == null ? 0 : mod) : profile;
         }
         return null;
+    }
+
+    /**
+     * Two-weapon fighting (SRD 5.2.1 Weapons, "Light", srd-5.2.1.txt L20340-20349): during the attacker's off-hand
+     * attack ({@link D20Services#isOffHandAttack}) a positive ability modifier is not added to damage.
+     */
+    private static AttackProfile offHand(LivingEntity attacker, AttackProfile profile, int abilityModifier) {
+        return D20Services.isOffHandAttack(attacker) ? WeaponAttacks.offHandAttack(profile, abilityModifier) : profile;
     }
 
     private static boolean isRealWeapon(WeaponDefinition weapon) {

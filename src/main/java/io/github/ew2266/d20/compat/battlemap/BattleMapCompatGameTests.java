@@ -1,6 +1,7 @@
 package io.github.ew2266.d20.compat.battlemap;
 
 import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
+import io.github.ew2266.battlemap.api.event.OffHandAttackEvent;
 import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.gametest.TestPlayers;
 import io.github.ew2266.d20.rules.sheet.Ability;
@@ -93,6 +94,34 @@ public final class BattleMapCompatGameTests {
             vex.discard();
             cod.discard();
             zombie.discard();
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Two-weapon fighting (SRD 5.2.1 "Light", srd-5.2.1.txt L20340-20349): D20 overwrites the engine's default with
+     * "both hands hold a Light weapon". No built-in weapon file has Light (swords are Longswords, axes Battleaxes, the
+     * mace a Warhammer), so every vanilla pair is refused; the positive case is covered by WeaponAttacksTest.
+     */
+    @GameTest(template = "empty")
+    public static void offHandAttackNeedsLightWeapons(GameTestHelper helper) {
+        ServerPlayer player = TestPlayers.survival(helper);
+        try {
+            ItemStack[][] pairs = {
+                {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_SWORD)},
+                {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_AXE)},
+                {new ItemStack(Items.MACE), new ItemStack(Items.TRIDENT)},
+                {ItemStack.EMPTY, new ItemStack(Items.IRON_SWORD)},
+                {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.STICK)},
+            };
+            for (ItemStack[] pair : pairs) {
+                OffHandAttackEvent e = NeoForge.EVENT_BUS.post(new OffHandAttackEvent(player, pair[0], pair[1], true));
+                helper.assertFalse(e.isAllowed(), "not both Light: " + pair[0] + " + " + pair[1] + " refused");
+                helper.assertTrue(e.isAllowed() == BattleMapCompat.allowsOffHandAttack(pair[0], pair[1]),
+                    "event result = D20's Light check");
+            }
+        } finally {
+            player.getServer().getPlayerList().remove(player);
         }
         helper.succeed();
     }

@@ -29,4 +29,10 @@ public record AttackProfile(String name, int attackBonus, DiceExpression damage,
         return new AttackProfile(name, Math.addExact(attackBonus, delta), damage, damageBonus, damageType, ranged,
             normalRangeFeet, longRangeFeet);
     }
+
+    /** A copy with {@code delta} added to {@link #damageBonus()} (e.g. the off-hand attack's dropped ability modifier). */
+    public AttackProfile withDamageBonusDelta(int delta) {
+        return new AttackProfile(name, attackBonus, damage, Math.addExact(damageBonus, delta), damageType, ranged,
+            normalRangeFeet, longRangeFeet);
+    }
 }

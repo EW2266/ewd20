@@ -284,4 +284,52 @@ class WeaponAttacksTest {
         assertEquals(17, r.damageDealt());
         assertEquals(java.util.List.of(20, 10, 10), rng.sidesAsked);
     }
+
+    // ---- two-weapon fighting (SRD 5.2.1 "Light", srd-5.2.1.txt L20340-20349) ---------------------------------------
+
+    private static final WeaponDefinition SHORTSWORD =
+        weapon(WeaponCategory.MARTIAL_MELEE, "1d6", "piercing", Set.of(FINESSE, LIGHT), null, null);
+    private static final WeaponDefinition HANDAXE = weapon(WeaponCategory.SIMPLE_MELEE, "1d6", "slashing",
+        Set.of(LIGHT, THROWN), null, new WeaponDefinition.Range(20, 60));
+
+    @Test
+    void offHandAttackNeedsLightInBothHands() {
+        assertTrue(WeaponAttacks.canMakeOffHandAttack(SHORTSWORD, DAGGER));
+        assertTrue(WeaponAttacks.canMakeOffHandAttack(HANDAXE, SHORTSWORD));
+        assertFalse(WeaponAttacks.canMakeOffHandAttack(LONGSWORD, DAGGER), "main hand not Light");
+        assertFalse(WeaponAttacks.canMakeOffHandAttack(DAGGER, LONGSWORD), "off hand not Light");
+        assertFalse(WeaponAttacks.canMakeOffHandAttack(DAGGER, UNARMED), "unarmed strike is not Light");
+        assertFalse(WeaponAttacks.canMakeOffHandAttack(DAGGER, null), "no weapon data");
+        assertFalse(WeaponAttacks.canMakeOffHandAttack(null, DAGGER), "no weapon data");
+    }
+
+    @Test
+    void meleeDamageAbilityMatchesForWeapon() {
+        assertEquals(3, WeaponAttacks.meleeDamageAbilityModifier(LONGSWORD, STRONG));
+        assertEquals(4, WeaponAttacks.meleeDamageAbilityModifier(SHORTSWORD, NIMBLE), "finesse: higher of STR/DEX");
+        assertEquals(-1, WeaponAttacks.meleeDamageAbilityModifier(LONGBOW, NIMBLE), "bow bash: improvised, STR");
+        assertEquals(-1, WeaponAttacks.meleeDamageAbilityModifier(DART, NIMBLE), "ranged weapon in melee: STR");
+        assertEquals(3, WeaponAttacks.meleeDamageAbilityModifier(HOE, STRONG));
+        assertEquals(3, WeaponAttacks.meleeDamageAbilityModifier(UNARMED, STRONG));
+        assertEquals(-1, WeaponAttacks.meleeDamageAbilityModifier(null, NIMBLE), "no data: improvised, STR");
+        for (WeaponDefinition w : new WeaponDefinition[] {LONGSWORD, SHORTSWORD, DAGGER}) {
+            for (AbilityScores s : new AbilityScores[] {STRONG, NIMBLE}) {
+                AttackProfile p = WeaponAttacks.forWeapon("W", w, 2, s, 2, true, false, false);
+                assertEquals(p.damageBonus() - 2, WeaponAttacks.meleeDamageAbilityModifier(w, s), w.srdName());
+            }
+        }
+    }
+
+    @Test
+    void offHandDamageDropsOnlyPositiveModifier() {
+        AttackProfile strong = WeaponAttacks.forWeapon("Shortsword", SHORTSWORD, 2, STRONG, 2, true, false, false);
+        AttackProfile off = WeaponAttacks.offHandAttack(strong, 3);
+        assertEquals(2, off.damageBonus(), "+3 STR dropped, tier 2 kept");
+        assertEquals(strong.attackBonus(), off.attackBonus(), "attack roll unchanged");
+        assertEquals(strong.damage(), off.damage());
+
+        AttackProfile weak = WeaponAttacks.forWeapon("Club", LONGSWORD, 0, NIMBLE, 2, true, false, false);
+        assertEquals(weak, WeaponAttacks.offHandAttack(weak, -1), "a negative modifier still applies");
+        assertEquals(weak, WeaponAttacks.offHandAttack(weak, 0));
+    }
 }

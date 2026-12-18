@@ -120,6 +120,68 @@ public final class JointEncounterGameTests {
         });
     }
 
+    /**
+     * Joint: the engine's Dodge (action bar, shield) reaches D20's dice through BattleMapCompat. The player Dodges on
+     * its turn; on the zombie's next turn every attack on the player rolls two d20s (Disadvantage).
+     */
+    @GameTest(template = "arena_9x5x9", timeoutTicks = 900)
+    public static void engineDodgeGivesDisadvantage(GameTestHelper helper) {
+        ServerPlayer player = TestPlayers.survival(helper);
+        player.addTag(GROUP);
+        net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(ServerPlayer.class, player, 0, "spawnInvulnerableTime");
+        Vec3 p = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(3, 2, 4)));
+        player.moveTo(p.x, p.y, p.z, -90, 0);
+        player.setYHeadRot(-90);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        zombie.addTag(GROUP);
+        zombie.setTarget(player);
+        AtomicInteger zombieRolls = new AtomicInteger();
+        CombatRng.overrideForTarget(player, d20s(1, zombieRolls)); // the zombie's attacks miss
+
+        boolean[] dodged = {false};
+        boolean[] finished = {false};
+        int[] rollsBefore = {0};
+        long[] zombieTurnStart = {-1};
+        helper.onEachTick(() -> {
+            if (finished[0]) return;
+            try {
+                if (!dodged[0]) {
+                    if (!BattleMapApi.isActing(player)) return; // wait for the player's first turn
+                    boolean ok = io.github.ew2266.battlemap.server.action.ActionHandler.handle(player,
+                        new io.github.ew2266.battlemap.server.action.UseActionPayload(
+                            io.github.ew2266.battlemap.server.action.ActionKind.DODGE, true,
+                            io.github.ew2266.battlemap.server.action.UseActionPayload.NO_ENTITY, java.util.Optional.empty()));
+                    helper.assertTrue(ok, "Dodge from the action bar should succeed with a shield");
+                    helper.assertTrue(D20Services.isDodging(player), "D20 should see the engine's Dodge");
+                    // Baseline now: the zombie may have acted first (round 1), and its next turn can start in the
+                    // same tick as the end-turn command below.
+                    rollsBefore[0] = zombieRolls.get();
+                    player.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "ewbattlemap endturn");
+                    dodged[0] = true;
+                    return;
+                }
+                if (zombieTurnStart[0] < 0) {
+                    if (BattleMapApi.isActing(zombie)) zombieTurnStart[0] = helper.getTick();
+                    return;
+                }
+                if (!BattleMapApi.isActing(zombie)) {
+                    int rolled = zombieRolls.get() - rollsBefore[0];
+                    helper.assertTrue(rolled >= 2 && rolled % 2 == 0,
+                        "each attack on a Dodging player rolls two d20s, rolled " + rolled);
+                    finished[0] = true;
+                    cleanup(player, zombie);
+                    helper.succeed();
+                }
+            } catch (RuntimeException e) {
+                finished[0] = true;
+                cleanup(player, zombie);
+                throw e;
+            }
+        });
+    }
+
     private static void cleanup(ServerPlayer player, Zombie zombie) {
         CombatRng.clearOverride(zombie);
         CombatRng.clearOverride(player);
