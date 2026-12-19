@@ -35,6 +35,8 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -133,7 +135,7 @@ public final class DiceCombat {
      * @param weakSwing        partly charged player swing (−5 and Disadvantage)
      * @param penalties        why a shot or a Heavy weapon is rolled with Disadvantage (shown to the player)
      * @param distanceFeet     shooter → target distance for projectiles, else -1
-     * @param enchantmentBonus vanilla enchantment damage added after the dice (0 on a miss)
+     * @param enchantmentBonus enchantment, mace and Strength / Weakness damage added after the dice (0 on a miss)
      * @param amount           the damage the event now carries (0 when cancelled; the original when VANILLA)
      */
     public record Resolution(Status status, Kind kind, @Nullable LivingEntity attacker, @Nullable AttackProfile profile,
@@ -256,8 +258,8 @@ public final class DiceCombat {
                 distanceFeet, 0, amount);
         }
         float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0
-            : enchantmentBonus(hit, target, source, swing) + itemBonus(hit, target, source);
-        float amount = result.damageDealt() + bonus;
+            : enchantmentBonus(hit, target, source, swing) + itemBonus(hit, target, source) + effectBonus(hit);
+        float amount = Math.max(0.0F, result.damageDealt() + bonus);
         // User decision 2026-12-16: difficulty still scales hits on players, with vanilla's own function (Easy
         // min(a/2+1, a), Normal a, Hard a*1.5, Peaceful 0 — per the damage type's scaling; Player.java:936).
         if (target instanceof Player player) {
@@ -531,6 +533,19 @@ public final class DiceCombat {
         if (weapon == null || weapon.isEmpty()) return 0;
         float bonus = (EnchantmentHelper.modifyDamage(level, weapon, target, source, base) - base) * scale;
         return Math.max(0.0F, bonus);
+    }
+
+    /**
+     * Strength and Weakness on a melee hit (user decision 2026-12-19): vanilla's flat amounts, +3 per Strength level and
+     * -4 per Weakness level (MobEffects L49-53, L74-78), after the dice, not doubled on a crit. Projectiles: none, as
+     * vanilla. The hit never goes below 0 damage.
+     */
+    public static float effectBonus(Hit hit) {
+        if (hit.kind() != Kind.MELEE) return 0;
+        MobEffectInstance strength = hit.attacker().getEffect(MobEffects.DAMAGE_BOOST);
+        MobEffectInstance weakness = hit.attacker().getEffect(MobEffects.WEAKNESS);
+        return (strength == null ? 0 : 3.0F * (strength.getAmplifier() + 1))
+            - (weakness == null ? 0 : 4.0F * (weakness.getAmplifier() + 1));
     }
 
     // ---- logging --------------------------------------------------------------------------------------------------

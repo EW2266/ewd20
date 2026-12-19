@@ -79,6 +79,8 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
   Any ranged attack, mobs' too, has Disadvantage if an enemy that can see the shooter is within 5 ft (one block between
   hitboxes). Both are captured when the projectile is fired (`ShotTracker`), not on impact. Heavy weapons need DEX 13
   (ranged) or STR 13 (melee); mob files only hold modifiers, so a mob needs +1.
+- Strength and Weakness (2026-12-19): vanilla's flat +3 / -4 per level on melee hits, players and mobs, after the dice, not
+  doubled on a crit, never below 0 damage.
 - Firework rockets from a crossbow (2026-12-19, `FireworkBlast`): no attack roll. Everyone in vanilla's blast, the shooter
   too, makes a DEX save vs DC 8 + PB + DEX. Failed: 1d6 + 1d4 per star fire damage, rolled once per shot, no drop with
   distance; saved: half. A Multishot volley counts once per creature. AC and armor points don't matter; Blast Protection

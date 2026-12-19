@@ -26,6 +26,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -437,6 +439,36 @@ public final class CombatGameTests {
             } finally {
                 other.discard();
             }
+        });
+    }
+
+    /** Strength +3 and Weakness -4 per level on melee damage, once (not doubled on a crit), never below 0. */
+    @GameTest(template = ARENA)
+    public static void strengthAndWeaknessChangeMeleeDamage(GameTestHelper helper) {
+        withPlayerAndZombie(helper, (player, zombie) -> {
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            player.setItemSlot(EquipmentSlot.MAINHAND, sword);
+            AttackProfile expected = D20Services.sheets().attackWith(player, sword, false);
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600, 1));
+            LivingIncomingDamageEvent e = event(zombie, player.damageSources().playerAttack(player));
+            DiceCombat.handle(e, new ScriptedRng(1, 20), swing(zombie, 1.0F));
+            helper.assertValueEqual(e.getAmount(), fixedDamage(expected, 1, true) + 6.0F, "crit + Strength II once");
+
+            player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 600, 0));
+            e = event(zombie, player.damageSources().playerAttack(player));
+            DiceCombat.handle(e, new ScriptedRng(1, 19), swing(zombie, 1.0F));
+            helper.assertValueEqual(e.getAmount(), fixedDamage(expected, 1, false) + 2.0F, "Strength II and Weakness I");
+
+            player.removeAllEffects();
+            player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 600, 9));
+            e = event(zombie, player.damageSources().playerAttack(player));
+            DiceCombat.handle(e, new ScriptedRng(1, 19), swing(zombie, 1.0F));
+            helper.assertValueEqual(e.getAmount(), 0.0F, "never below 0");
+
+            // Mobs too.
+            zombie.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600, 0));
+            helper.assertValueEqual(DiceCombat.effectBonus(new DiceCombat.Hit(DiceCombat.Kind.MELEE, zombie, null)), 3.0F,
+                "zombie with Strength I");
         });
     }
 

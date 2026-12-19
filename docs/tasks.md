@@ -39,4 +39,7 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 - User decision: no vanilla weapon is Light for now, so off-hand attacks are refused while D20 is installed
 - [ ] Not modelled: Dodge's "can see the attacker", losing Dodge when Incapacitated or at Speed 0, Two-Weapon
       Fighting feat (no feats yet)
+- [x] Strength / Weakness: +3 / -4 per level on melee damage, after the dice (2026-12-19)
+- [ ] Needs user rulings: drinking a potion as a Bonus Action (SRD L36266-36271); armor and shield changes in a fight
+      (SRD L21012-21167); fishing rod pull as a STR save
 - [x] Firework rockets from a crossbow: DEX save blast, with Advantage while Dodging (2026-12-19, docs/step4-plan.md)

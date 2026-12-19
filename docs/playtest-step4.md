@@ -33,6 +33,9 @@ Run with both mods (EW's Battle Map + EW's D20) unless a line says otherwise. Ma
     - With DEX below 13 on the sheet, a bow or crossbow shows "(too heavy)" and two dice.
     - Firework rocket with stars in the off hand, crossbow in the main hand: each creature in the blast makes a DEX save
       (half damage on a success). In Battle Map's top-down view, Shoot can target the ground and shows the blast circle.
+    - Battle Map: throw an ender pearl and eat chorus fruit on your turn (teleport, no movement used). Drink Speed: more
+      movement at once. Get poisoned: no damage while you wait, about 5 when your turn starts; the timer stands still.
+    - Strength adds 3 per level to your melee damage, Weakness takes 4.
 17. **Sweep:** a sword swing hits only the mob you clicked.
 18. **Without EW's Battle Map:** remove its jar; the dice and the sheet still work in real time.
 
