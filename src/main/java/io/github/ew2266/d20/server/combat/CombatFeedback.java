@@ -53,6 +53,14 @@ public final class CombatFeedback {
         if (r.weakSwing()) {
             name = Component.translatableWithFallback("ewd20.combat.weak_swing", "%1$s (weak swing)", name);
         }
+        for (DiceCombat.Penalty penalty : DiceCombat.Penalty.values()) {
+            if (!r.penalties().contains(penalty)) continue;
+            name = switch (penalty) {
+                case HALF_DRAWN -> Component.translatableWithFallback("ewd20.combat.half_drawn", "%1$s (half-drawn)", name);
+                case ENEMY_CLOSE -> Component.translatableWithFallback("ewd20.combat.enemy_close", "%1$s (enemy close)", name);
+                case HEAVY -> Component.translatableWithFallback("ewd20.combat.heavy", "%1$s (too heavy)", name);
+            };
+        }
         Component outcome;
         if (a.outcome() == AttackOutcome.MISS) {
             outcome = Component.translatableWithFallback("ewd20.combat.miss", "miss");

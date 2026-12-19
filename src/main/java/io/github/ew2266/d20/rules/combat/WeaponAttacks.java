@@ -90,6 +90,21 @@ public final class WeaponAttacks {
         return rangedWeapon ? dex : str;
     }
 
+    /** Heavy weapons need this Strength (melee) or Dexterity (ranged) score (SRD L20333-20338). */
+    public static final int HEAVY_MIN_SCORE = 13;
+
+    /**
+     * Heavy property: Disadvantage on attack rolls with a Melee weapon if STR is below 13, or with a Ranged weapon if
+     * DEX is below 13 (the score, not the modifier). {@code weapon} may be null (no data: false).
+     */
+    public static boolean heavyDisadvantage(WeaponDefinition weapon, AbilityScores scores) {
+        Objects.requireNonNull(scores, "scores");
+        if (weapon == null || !weapon.has(WeaponProperty.HEAVY)) return false;
+        boolean ranged = weapon.category() == WeaponCategory.SIMPLE_RANGED
+            || weapon.category() == WeaponCategory.MARTIAL_RANGED;
+        return scores.score(ranged ? Ability.DEX : Ability.STR) < HEAVY_MIN_SCORE;
+    }
+
     // ---- two-weapon fighting (SRD 5.2.1 Weapons, Properties, "Light", srd-5.2.1.txt L20340-20349) -----------------
 
     /**

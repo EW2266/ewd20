@@ -1,5 +1,8 @@
 package io.github.ew2266.d20.rules.combat;
 
+import io.github.ew2266.d20.rules.sheet.Ability;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static io.github.ew2266.d20.rules.data.equipment.WeaponProperty.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -331,5 +334,20 @@ class WeaponAttacksTest {
         AttackProfile weak = WeaponAttacks.forWeapon("Club", LONGSWORD, 0, NIMBLE, 2, true, false, false);
         assertEquals(weak, WeaponAttacks.offHandAttack(weak, -1), "a negative modifier still applies");
         assertEquals(weak, WeaponAttacks.offHandAttack(weak, 0));
+    }
+
+    @Test
+    void heavyNeedsThirteen() {
+        AbilityScores base = AbilityScores.of(10, 10, 10, 10, 10, 10);
+        Ability dex = Ability.DEX;
+        Ability str = Ability.STR;
+        assertTrue(WeaponAttacks.heavyDisadvantage(LONGBOW, base.with(dex, 12)), "ranged: DEX 12");
+        assertFalse(WeaponAttacks.heavyDisadvantage(LONGBOW, base.with(dex, 13)), "ranged: DEX 13, STR doesn't matter");
+        WeaponDefinition greatsword =
+            weapon(WeaponCategory.MARTIAL_MELEE, "2d6", "slashing", Set.of(HEAVY, TWO_HANDED), null, null);
+        assertTrue(WeaponAttacks.heavyDisadvantage(greatsword, base.with(dex, 18).with(str, 12)), "melee: STR 12");
+        assertFalse(WeaponAttacks.heavyDisadvantage(greatsword, base.with(str, 13)), "melee: STR 13");
+        assertFalse(WeaponAttacks.heavyDisadvantage(LONGSWORD, base), "not Heavy");
+        assertFalse(WeaponAttacks.heavyDisadvantage(null, base), "no data");
     }
 }

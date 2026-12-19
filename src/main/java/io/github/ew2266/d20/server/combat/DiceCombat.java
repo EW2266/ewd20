@@ -10,6 +10,7 @@ import io.github.ew2266.d20.rules.data.equipment.WeaponDefinition;
 import io.github.ew2266.d20.rules.data.equipment.WeaponMatch;
 import io.github.ew2266.d20.rules.dice.Rng;
 import io.github.ew2266.d20.rules.dice.RollMode;
+import io.github.ew2266.d20.rules.sheet.Ability;
 import io.github.ew2266.d20.rules.sheet.CharacterSheet;
 import io.github.ew2266.d20.rules.sheet.DamageModifiers;
 import io.github.ew2266.d20.rules.sheet.StatBlock;
@@ -20,9 +21,11 @@ import io.github.ew2266.d20.server.data.equipment.EquipmentRegistry;
 import io.github.ew2266.d20.server.service.D20Services;
 import java.lang.reflect.Field;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.WeakHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.resources.ResourceKey;
@@ -59,7 +62,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 public final class DiceCombat {
     /** Above this {@code getAttackStrengthScale(0.5F)} a swing is fully charged (vanilla's crit/sweep threshold, Player.java:1241). */
     public static final float FULL_CHARGE = 0.9F;
-    /** Attack roll penalty of a partly charged swing (user decision 2), on top of Disadvantage. */
+    /** Attack roll penalty of a partly charged swing or partly drawn bow (user decisions), on top of Disadvantage. */
     public static final int WEAK_SWING_PENALTY = 5;
     public static final double FEET_PER_BLOCK = 5.0;
     /** ThrownTrident.onHitEntity's base damage (ThrownTrident.java:115). */
@@ -94,6 +97,16 @@ public final class DiceCombat {
 
     public enum Kind { MELEE, PROJECTILE }
 
+    /** Sources of Disadvantage the feedback line names. */
+    public enum Penalty {
+        /** A player's bow was released before full draw (also −5). */
+        HALF_DRAWN,
+        /** Ranged attack with an enemy within 5 feet of the shooter. */
+        ENEMY_CLOSE,
+        /** Heavy weapon with DEX (ranged) or STR (melee) below 13. */
+        HEAVY
+    }
+
     public enum Status {
         /** Not a dice attack (not a direct melee/projectile hit, or an attacker/target without stats): vanilla. */
         VANILLA,
@@ -118,13 +131,25 @@ public final class DiceCombat {
      * @param attack           the roll (null unless MISS or HIT)
      * @param profile          the attacker's profile as rolled (null for VANILLA / SWEEP_CANCELLED)
      * @param weakSwing        partly charged player swing (−5 and Disadvantage)
+     * @param penalties        why a shot or a Heavy weapon is rolled with Disadvantage (shown to the player)
      * @param distanceFeet     shooter → target distance for projectiles, else -1
      * @param enchantmentBonus vanilla enchantment damage added after the dice (0 on a miss)
      * @param amount           the damage the event now carries (0 when cancelled; the original when VANILLA)
      */
     public record Resolution(Status status, Kind kind, @Nullable LivingEntity attacker, @Nullable AttackProfile profile,
-                             @Nullable AttackResult attack, boolean weakSwing, double distanceFeet,
-                             float enchantmentBonus, float amount) {
+                             @Nullable AttackResult attack, boolean weakSwing, Set<Penalty> penalties,
+                             double distanceFeet, float enchantmentBonus, float amount) {
+        public Resolution {
+            penalties = Set.copyOf(penalties);
+        }
+
+        /** Without extra penalties. */
+        public Resolution(Status status, Kind kind, @Nullable LivingEntity attacker, @Nullable AttackProfile profile,
+                          @Nullable AttackResult attack, boolean weakSwing, double distanceFeet,
+                          float enchantmentBonus, float amount) {
+            this(status, kind, attacker, profile, attack, weakSwing, Set.of(), distanceFeet, enchantmentBonus, amount);
+        }
+
         public boolean cancelled() {
             return status == Status.SWEEP_CANCELLED || status == Status.ALREADY_MISSED || status == Status.OUT_OF_RANGE
                 || status == Status.MISS;
@@ -199,20 +224,25 @@ public final class DiceCombat {
             }
             rangeMode = mode.get();
         }
-        if (weakSwing) profile = profile.withAttackBonusDelta(-WEAK_SWING_PENALTY);
+        Set<Penalty> penalties = penalties(hit);
+        if (weakSwing || penalties.contains(Penalty.HALF_DRAWN)) {
+            profile = profile.withAttackBonusDelta(-WEAK_SWING_PENALTY);
+        }
         // Dodge (SRD 5.2.1 Rules Glossary "Dodge [Action]", srd-5.2.1.txt L33371-33378): attack rolls against a
         // Dodging creature have Disadvantage. The "can see the attacker" / Incapacitated / Speed 0 conditions are not
         // modelled here (D20 has no conditions yet); the integrating mod decides who is Dodging.
         boolean dodging = D20Services.isDodging(target);
         RollMode mode = RollMode.combine(rangeMode, weakSwing ? RollMode.DISADVANTAGE : RollMode.NORMAL,
-            dodging ? RollMode.DISADVANTAGE : RollMode.NORMAL);
+            dodging ? RollMode.DISADVANTAGE : RollMode.NORMAL,
+            penalties.isEmpty() ? RollMode.NORMAL : RollMode.DISADVANTAGE);
 
         AttackResult result = AttackResolver.resolve(rng, profile, mode, defense.armorClass(), defense.modifiers());
         if (!result.isHit()) {
             event.setCanceled(true);
             if (hit.projectile() != null) MISSED.put(hit.projectile(), target);
             log(hit, target, describe(result, 0, 0));
-            return new Resolution(Status.MISS, hit.kind(), hit.attacker(), profile, result, weakSwing, distanceFeet, 0, 0);
+            return new Resolution(Status.MISS, hit.kind(), hit.attacker(), profile, result, weakSwing, penalties,
+                distanceFeet, 0, 0);
         }
         if (hit.attacker() instanceof ServerPlayer thrower && UtilityThrows.isUtilityThrow(hit.projectile())) {
             // A hit keeps vanilla's damage (0; 3 to a blaze; 1 for a wind charge). Snowball/egg: the target saves
@@ -222,7 +252,8 @@ public final class DiceCombat {
             if (!(hit.projectile() instanceof net.minecraft.world.entity.projectile.windcharge.WindCharge)) {
                 UtilityThrows.knockbackSave(rng, thrower, target, profile.name());
             }
-            return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, false, distanceFeet, 0, amount);
+            return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, false, penalties,
+                distanceFeet, 0, amount);
         }
         float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0
             : enchantmentBonus(hit, target, source, swing) + itemBonus(hit, target, source);
@@ -239,7 +270,44 @@ public final class DiceCombat {
         // run when vanilla sets it, DamageContainer.java:153-163). ENCHANTMENTS (Protection) and MOB_EFFECTS stay.
         event.addReductionModifier(DamageContainer.Reduction.ARMOR, (container, reduction) -> 0.0F);
         log(hit, target, describe(result, bonus, amount));
-        return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, weakSwing, distanceFeet, bonus, amount);
+        return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, weakSwing, penalties,
+            distanceFeet, bonus, amount);
+    }
+
+    /** The shot's and the weapon's own sources of Disadvantage (user request 2026-12-19). */
+    private static Set<Penalty> penalties(Hit hit) {
+        EnumSet<Penalty> found = EnumSet.noneOf(Penalty.class);
+        if (hit.projectile() != null) {
+            ShotTracker.Shot shot = ShotTracker.of(hit.projectile());
+            if (shot.partlyDrawn()) found.add(Penalty.HALF_DRAWN);
+            if (shot.enemyClose()) found.add(Penalty.ENEMY_CLOSE);
+        }
+        if (heavyDisadvantage(hit)) found.add(Penalty.HEAVY);
+        return found;
+    }
+
+    /** Heavy property (SRD L20333-20338) of the weapon used. A bow swung in melee is improvised, so it doesn't count. */
+    private static boolean heavyDisadvantage(Hit hit) {
+        LivingEntity attacker = hit.attacker();
+        ItemStack weapon = attacker.getMainHandItem();
+        if (hit.projectile() != null) {
+            if (!(hit.projectile() instanceof AbstractArrow arrow)) return false;
+            ItemStack fired = arrow.getWeaponItem();
+            if (fired != null) weapon = fired;
+        }
+        WeaponMatch match = weapon.isEmpty() ? null : EquipmentRegistry.weaponFor(weapon);
+        if (match == null) return false;
+        WeaponCategory category = match.weapon().category();
+        boolean ranged = category == WeaponCategory.SIMPLE_RANGED || category == WeaponCategory.MARTIAL_RANGED;
+        if (ranged && hit.kind() == Kind.MELEE) return false;
+        if (attacker instanceof ServerPlayer player) {
+            return WeaponAttacks.heavyDisadvantage(match.weapon(), D20Services.sheets().sheetFor(player).abilities());
+        }
+        // Mob files give modifiers, read as the even score (StatBlockParser: 10 + 2 x mod). +1 may as well be a 13, so
+        // a mob gets the odd score: only a modifier of 0 or less is too weak.
+        Ability needed = ranged ? Ability.DEX : Ability.STR;
+        return D20Services.creatures().createStatBlock(attacker).map(sb -> WeaponAttacks.heavyDisadvantage(
+            match.weapon(), sb.abilities().with(needed, Math.min(30, sb.abilities().score(needed) + 1)))).orElse(false);
     }
 
     private static Resolution vanilla(LivingIncomingDamageEvent event, @Nullable Hit hit) {

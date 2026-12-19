@@ -27,7 +27,10 @@ Run with both mods (EW's Battle Map + EW's D20) unless a line says otherwise. Ma
     damage and no knockback.
 14. **Weak swing:** spam-click: the line shows "(weak swing)" with −5 and two dice.
 15. **Mob attacks:** let a zombie and a skeleton attack you; you see their rolls vs your AC. Armor raises AC.
-16. **Range:** shoot a mob far away (> 150 ft for a bow is out of range; long range shows disadvantage).
+16. **Range:** shoot a mob far away (bow: Disadvantage beyond 150 ft = 30 blocks, out of range beyond 600 ft = 120).
+    - Release the bow early: "(half-drawn)", −5 and two dice. A full draw (arrow with a particle trail) is normal.
+    - Shoot with a zombie right next to you: "(enemy close)" and two dice.
+    - With DEX below 13 on the sheet, a bow or crossbow shows "(too heavy)" and two dice.
 17. **Sweep:** a sword swing hits only the mob you clicked.
 18. **Without EW's Battle Map:** remove its jar; the dice and the sheet still work in real time.
 

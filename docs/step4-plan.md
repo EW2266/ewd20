@@ -75,6 +75,10 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
 
 - Mace smash and Density (2026-12-17): back as a bonus after the dice for players' melee hits, like vanilla
   (`Item.getAttackDamageBonus`, unscaled by charge, not doubled on a crit).
+- Shots (2026-12-19): a player's bow released before full draw rolls at −5 with Disadvantage (dice damage unchanged).
+  Any ranged attack, mobs' too, has Disadvantage if an enemy that can see the shooter is within 5 ft (one block between
+  hitboxes). Both are captured when the projectile is fired (`ShotTracker`), not on impact. Heavy weapons need DEX 13
+  (ranged) or STR 13 (melee); mob files only hold modifiers, so a mob needs +1.
 
 ## Open decisions for the user (from the workers; first three answered above)
 - Shields count twice: AC includes +2, and a vanilla shield block still cancels a "hit" afterwards.

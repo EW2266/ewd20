@@ -26,8 +26,9 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
       1/1). The lead brings a proposal to the user first. Needs engine turn hooks.
 
 ## Not modelled yet (from W1, step 4)
-- [ ] Heavy weapons: Disadvantage below STR (melee) / DEX (ranged) 13
-- [ ] Ranged attacks: Disadvantage within 5 ft of an enemy
+- [x] Heavy weapons: Disadvantage below STR (melee) / DEX (ranged) 13 (2026-12-19; SRD L20333-20338)
+- [x] Ranged attacks: Disadvantage within 5 ft of an enemy (2026-12-19; SRD L2062-2069; `server/combat/ShotTracker`)
+- [x] Half-drawn bow: −5 and Disadvantage, like a weak swing (user decision 2026-12-19)
 - [ ] Ammunition, Loading, Light extra attack, weapon masteries, weapon riders (mace fall damage)
 - [x] Fly/swim speeds from stat block traits into CombatantStatsEvent (2026-12-17; GameTest)
 - [ ] Stealth: set CombatantStatsEvent surprised / initiative advantage from Hide and Stealth checks
