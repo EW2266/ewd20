@@ -50,6 +50,7 @@ public final class CombatEvents {
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
         if (target.level().isClientSide) return;
+        if (FireworkBlast.handle(event, CombatRng.forTarget(target)) != null) return;
         SwingTracker.Swing swing = event.getSource().getEntity() instanceof Player player
             ? SwingTracker.current(player) : null;
         DiceCombat.Resolution r = DiceCombat.handle(event, CombatRng.forTarget(target), swing);

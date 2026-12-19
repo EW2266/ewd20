@@ -31,6 +31,8 @@ Run with both mods (EW's Battle Map + EW's D20) unless a line says otherwise. Ma
     - Release the bow early: "(half-drawn)", −5 and two dice. A full draw (arrow with a particle trail) is normal.
     - Shoot with a zombie right next to you: "(enemy close)" and two dice.
     - With DEX below 13 on the sheet, a bow or crossbow shows "(too heavy)" and two dice.
+    - Firework rocket with stars in the off hand, crossbow in the main hand: each creature in the blast makes a DEX save
+      (half damage on a success). In Battle Map's top-down view, Shoot can target the ground and shows the blast circle.
 17. **Sweep:** a sword swing hits only the mob you clicked.
 18. **Without EW's Battle Map:** remove its jar; the dice and the sheet still work in real time.
 

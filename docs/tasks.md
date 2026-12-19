@@ -37,5 +37,6 @@ Started 2026-12-16 with the items moved from EW's Battle Map's board after the s
 - [x] Off-hand attack only with Light weapons in both hands (SRD L20340-20349); no positive ability modifier on its
       damage; Disadvantage on attacks against a Dodging creature (SRD L33371-33378)
 - User decision: no vanilla weapon is Light for now, so off-hand attacks are refused while D20 is installed
-- [ ] Not modelled: Dodge's "can see the attacker", losing Dodge when Incapacitated or at Speed 0, Advantage on DEX
-      saves while Dodging, Two-Weapon Fighting feat (no feats yet)
+- [ ] Not modelled: Dodge's "can see the attacker", losing Dodge when Incapacitated or at Speed 0, Two-Weapon
+      Fighting feat (no feats yet)
+- [x] Firework rockets from a crossbow: DEX save blast, with Advantage while Dodging (2026-12-19, docs/step4-plan.md)

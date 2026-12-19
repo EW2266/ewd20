@@ -79,6 +79,11 @@ Text shown to players: W3 owns `en_us.json`; others use `Component.translatableW
   Any ranged attack, mobs' too, has Disadvantage if an enemy that can see the shooter is within 5 ft (one block between
   hitboxes). Both are captured when the projectile is fired (`ShotTracker`), not on impact. Heavy weapons need DEX 13
   (ranged) or STR 13 (melee); mob files only hold modifiers, so a mob needs +1.
+- Firework rockets from a crossbow (2026-12-19, `FireworkBlast`): no attack roll. Everyone in vanilla's blast, the shooter
+  too, makes a DEX save vs DC 8 + PB + DEX. Failed: 1d6 + 1d4 per star fire damage, rolled once per shot, no drop with
+  distance; saved: half. A Multishot volley counts once per creature. AC and armor points don't matter; Blast Protection
+  and a raised shield work as vanilla. The SRD has no such weapon: the damage is ours, set close to vanilla's. Rockets from
+  dispensers, elytra boosts and rockets placed by hand stay vanilla.
 
 ## Open decisions for the user (from the workers; first three answered above)
 - Shields count twice: AC includes +2, and a vanilla shield block still cancels a "hit" afterwards.
