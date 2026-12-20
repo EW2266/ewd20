@@ -87,9 +87,12 @@ public final class BattleMapCompat {
         if (Boolean.TRUE.equals(saved)) event.setCanceled(true);
     }
 
-    /** No attack beyond long range (SRD 5.2.1, srd-5.2.1.txt L20370-20378): refused before anything is thrown or spent. */
+    /**
+     * No attack beyond long range (SRD 5.2.1, srd-5.2.1.txt L20370-20378) or at a target with Total Cover ("Cover",
+     * L2030-2036: can't be targeted directly; arcs over blocks only reach targets that are partly in sight): refused before anything is thrown or spent.
+     */
     static void onRangedAction(RangedActionEvent event) {
-        if (!DiceCombat.inRange(event.getPlayer(), event.getTarget(), event.getStack())) event.setCanceled(true);
+        if (event.isTargetHidden() || !DiceCombat.inRange(event.getPlayer(), event.getTarget(), event.getStack())) event.setCanceled(true);
     }
 
     /** Both stacks are weapons with the Light property in D20's weapon data (an empty hand is the unarmed strike). */

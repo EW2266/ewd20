@@ -217,10 +217,12 @@ public final class JointEncounterGameTests {
                     for (int blocks = 12; blocks <= 13; blocks++) {
                         zombie.setPos(player.getX() + blocks, player.getY(), player.getZ());
                         boolean refused = NeoForge.EVENT_BUS.post(new RangedActionEvent(enc, player, zombie,
-                            new ItemStack(Items.TRIDENT))).isCanceled();
+                            new ItemStack(Items.TRIDENT), false)).isCanceled();
                         helper.assertTrue(refused == (blocks == 13), "trident at " + blocks + " blocks, refused " + refused);
                     }
                     zombie.setPos(at);
+                    helper.assertTrue(NeoForge.EVENT_BUS.post(new RangedActionEvent(enc, player, zombie,
+                        new ItemStack(Items.TRIDENT), true)).isCanceled(), "total cover: can't be targeted");
                     // Armor: neither by click, by shift-click nor by right click.
                     inv.setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
                     inv.selected = 0;
