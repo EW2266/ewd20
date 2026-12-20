@@ -84,7 +84,7 @@ public final class UtilityThrows {
             "%1$s: %2$s STR save %3$s %4$s %5$s = %6$s vs DC %7$s — %8$s", what, target.getDisplayName(),
             roll.natural(), mod < 0 ? "-" : "+", Math.abs(mod), roll.total(), dc,
             saved ? Component.translatableWithFallback("ewd20.combat.push_resisted", "holds its ground")
-                  : Component.translatableWithFallback("ewd20.combat.pushed", "pushed"));
+                  : Component.translatableWithFallback("ewd20.combat.pushed", "moved"));
         thrower.displayClientMessage(line, true);
         if (target instanceof ServerPlayer p && p != thrower) p.displayClientMessage(line, true);
         D20Mod.LOGGER.debug("{} push save: {} STR {} vs DC {} -> {}", what, target.getName().getString(),
