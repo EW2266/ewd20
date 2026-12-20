@@ -1,5 +1,13 @@
 package io.github.ew2266.d20.compat.battlemap;
 
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.InteractionHand;
+import io.github.ew2266.battlemap.server.action.UseActionPayload;
+import io.github.ew2266.battlemap.server.action.ActionKind;
+import io.github.ew2266.battlemap.server.action.ActionHandler;
 import io.github.ew2266.battlemap.api.BattleMapApi;
 import io.github.ew2266.battlemap.api.event.EncounterEvent;
 import io.github.ew2266.d20.D20Mod;
@@ -180,6 +188,79 @@ public final class JointEncounterGameTests {
                 throw e;
             }
         });
+    }
+
+    /** Potion = Bonus Action, shield = action, armor = not in a fight, and a STR save against the fishing rod. */
+    @GameTest(template = "arena_9x5x9", timeoutTicks = 900)
+    public static void itemCostsFollowTheSrd(GameTestHelper helper) {
+        ServerPlayer player = TestPlayers.survival(helper);
+        player.addTag(GROUP);
+        Vec3 p = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(1, 2, 4)));
+        player.moveTo(p.x, p.y, p.z, -90, 0);
+        player.setYHeadRot(-90);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(7, 2, 4));
+        zombie.addTag(GROUP);
+        zombie.setTarget(player);
+        boolean[] finished = {false};
+        int[] step = {0};
+        helper.onEachTick(() -> {
+            if (finished[0] || !BattleMapApi.isActing(player)) return;
+            try {
+                var enc = io.github.ew2266.battlemap.server.encounter.EncounterManager.find(player).orElseThrow();
+                var inv = player.getInventory();
+                if (step[0] == 0) {
+                    // Armor: neither by click, by shift-click nor by right click.
+                    inv.setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
+                    inv.selected = 0;
+                    player.inventoryMenu.clicked(36, 0, ClickType.QUICK_MOVE, player);
+                    player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+                    helper.assertTrue(inv.armor.get(2).isEmpty() && inv.getItem(0).is(Items.IRON_CHESTPLATE), "no armor change");
+                    helper.assertTrue(enc.hasActionLeft(player), "and nothing spent");
+                    // Potion: Bonus Action, the action stays.
+                    inv.setItem(0, new ItemStack(Items.POTION));
+                    helper.assertTrue(use(player, ActionKind.USE, UseActionPayload.NO_ENTITY), "drink");
+                    helper.assertTrue(enc.hasActionLeft(player) && !enc.hasBonusActionLeft(player), "the potion is a Bonus Action");
+                    inv.setItem(0, new ItemStack(Items.POTION));
+                    helper.assertFalse(use(player, ActionKind.USE, UseActionPayload.NO_ENTITY), "one Bonus Action per turn");
+                    // Shield: the action; taking it off again would be another one.
+                    inv.setItem(0, new ItemStack(Items.SHIELD));
+                    int ac = D20Services.sheets().sheetFor(player).armorClass();
+                    player.inventoryMenu.clicked(36, Inventory.SLOT_OFFHAND, ClickType.SWAP, player);
+                    helper.assertTrue(player.getOffhandItem().is(Items.SHIELD), "shield equipped");
+                    helper.assertFalse(enc.hasActionLeft(player), "with the action");
+                    helper.assertTrue(D20Services.sheets().sheetFor(player).armorClass() == ac + 2, "+2 AC only in the off hand");
+                    player.inventoryMenu.clicked(45, 0, ClickType.PICKUP, player);
+                    helper.assertTrue(player.getOffhandItem().is(Items.SHIELD) && player.inventoryMenu.getCarried().isEmpty(),
+                        "no action left to take it off");
+                    enc.requestEndTurn(player);
+                    step[0] = 1;
+                    return;
+                }
+                inv.setItem(0, new ItemStack(Items.FISHING_ROD));
+                double x = zombie.getX();
+                CombatRng.overrideForTarget(zombie, d20s(step[0] == 1 ? 20 : 1, new AtomicInteger()));
+                helper.assertTrue(use(player, ActionKind.PULL, zombie.getId()), "pull");
+                double moved = x - zombie.getX();
+                if (step[0] == 1) {
+                    helper.assertTrue(moved == 0, "saved: stays");
+                    enc.requestEndTurn(player);
+                    step[0] = 2;
+                    return;
+                }
+                helper.assertTrue(Math.abs(moved - 2) < 0.01, "failed: pulled 2 blocks, moved " + moved);
+                finished[0] = true;
+                cleanup(player, zombie);
+                helper.succeed();
+            } catch (RuntimeException e) {
+                finished[0] = true;
+                cleanup(player, zombie);
+                throw e;
+            }
+        });
+    }
+
+    private static boolean use(ServerPlayer player, ActionKind kind, int target) {
+        return ActionHandler.handle(player, new UseActionPayload(kind, false, target, java.util.Optional.empty()));
     }
 
     private static void cleanup(ServerPlayer player, Zombie zombie) {

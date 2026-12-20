@@ -2,7 +2,9 @@ package io.github.ew2266.d20.compat.battlemap;
 
 import io.github.ew2266.battlemap.api.BattleMapApi;
 import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
+import io.github.ew2266.battlemap.api.event.ItemCostEvent;
 import io.github.ew2266.battlemap.api.event.OffHandAttackEvent;
+import io.github.ew2266.battlemap.api.event.RodPullEvent;
 import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.rules.combat.WeaponAttacks;
 import io.github.ew2266.d20.rules.data.equipment.WeaponDefinition;
@@ -10,6 +12,8 @@ import io.github.ew2266.d20.rules.data.equipment.WeaponMatch;
 import io.github.ew2266.d20.rules.sheet.Ability;
 import io.github.ew2266.d20.rules.sheet.CharacterSheet;
 import io.github.ew2266.d20.rules.sheet.StatBlock;
+import io.github.ew2266.d20.server.combat.CombatRng;
+import io.github.ew2266.d20.server.combat.UtilityThrows;
 import io.github.ew2266.d20.server.data.creature.CreatureRegistry;
 import io.github.ew2266.d20.server.data.creature.StatBlockDef;
 import io.github.ew2266.d20.server.data.equipment.EquipmentRegistry;
@@ -18,6 +22,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -37,6 +42,8 @@ public final class BattleMapCompat {
     public static void init() {
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onCombatantStats);
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onOffHandAttack);
+        NeoForge.EVENT_BUS.addListener(BattleMapCompat::onItemCost);
+        NeoForge.EVENT_BUS.addListener(BattleMapCompat::onRodPull);
         // Score changes stay locked for the whole encounter (turns can be much longer than the 10 s hit window).
         D20Services.registerEncounterCheck(p -> BattleMapApi.encounterOf(p).isPresent());
         // Action bar hooks: Dodge gives attacks against the creature Disadvantage, the off-hand attack drops a positive
@@ -54,6 +61,25 @@ public final class BattleMapCompat {
      */
     static void onOffHandAttack(OffHandAttackEvent event) {
         event.setAllowed(allowsOffHandAttack(event.getMainHand(), event.getOffHand()));
+    }
+
+    /**
+     * Drinking a potion is a Bonus Action (SRD 5.2.1, srd-5.2.1.txt L36266-36271); a shield takes the Utilize action to don
+     * or doff (L21167); armor takes at least a minute (L21012), so it can't be changed in a fight (user decision 2026-12-19).
+     */
+    static void onItemCost(ItemCostEvent event) {
+        switch (event.getUse()) {
+            case CONSUME -> { if (event.getStack().is(Items.POTION)) event.setCost(ItemCostEvent.Cost.BONUS_ACTION); }
+            case SHIELD -> event.setCost(ItemCostEvent.Cost.ACTION);
+            case ARMOR -> event.setCost(ItemCostEvent.Cost.FORBIDDEN);
+        }
+    }
+
+    /** A creature pulled with a fishing rod may resist with a STR save (user decision 2026-12-19). */
+    static void onRodPull(RodPullEvent event) {
+        Boolean saved = UtilityThrows.strengthSave(CombatRng.forTarget(event.getTarget()), event.getPuller(), event.getTarget(),
+            Items.FISHING_ROD.getDescription().getString());
+        if (Boolean.TRUE.equals(saved)) event.setCanceled(true);
     }
 
     /** Both stacks are weapons with the Light property in D20's weapon data (an empty hand is the unarmed strike). */

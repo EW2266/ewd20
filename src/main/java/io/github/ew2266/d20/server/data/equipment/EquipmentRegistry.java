@@ -1,5 +1,7 @@
 package io.github.ew2266.d20.server.data.equipment;
 
+import net.minecraft.server.level.ServerPlayer;
+import io.github.ew2266.d20.server.service.D20Services;
 import io.github.ew2266.d20.rules.data.equipment.ArmorDefinition;
 import io.github.ew2266.d20.rules.data.equipment.ArmorResult;
 import io.github.ew2266.d20.rules.data.equipment.ArmorSlot;
@@ -87,7 +89,10 @@ public final class EquipmentRegistry {
             ArmorDefinition def = a.forItem(itemId(stack.getItem()));
             if (def != null && !def.isShield()) worn.put(slot, def);
         }
-        ArmorDefinition shield = shieldIn(a, entity.getMainHandItem());
+        // In a turn-based fight only the off-hand shield counts: taking it up costs the action there, while the main hand
+        // changes for free with the hotbar.
+        boolean turns = entity instanceof ServerPlayer player && D20Services.inEncounter(player);
+        ArmorDefinition shield = turns ? null : shieldIn(a, entity.getMainHandItem());
         if (shield == null) shield = shieldIn(a, entity.getOffhandItem());
         return a.rule().compute(worn, elytra, shield, isDrawingOrLoading(entity), dexMod, strScore);
     }
