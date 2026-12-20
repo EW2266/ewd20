@@ -4,6 +4,7 @@ import io.github.ew2266.battlemap.api.BattleMapApi;
 import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
 import io.github.ew2266.battlemap.api.event.ItemCostEvent;
 import io.github.ew2266.battlemap.api.event.OffHandAttackEvent;
+import io.github.ew2266.battlemap.api.event.RangedActionEvent;
 import io.github.ew2266.battlemap.api.event.RodPullEvent;
 import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.rules.combat.WeaponAttacks;
@@ -13,6 +14,7 @@ import io.github.ew2266.d20.rules.sheet.Ability;
 import io.github.ew2266.d20.rules.sheet.CharacterSheet;
 import io.github.ew2266.d20.rules.sheet.StatBlock;
 import io.github.ew2266.d20.server.combat.CombatRng;
+import io.github.ew2266.d20.server.combat.DiceCombat;
 import io.github.ew2266.d20.server.combat.UtilityThrows;
 import io.github.ew2266.d20.server.data.creature.CreatureRegistry;
 import io.github.ew2266.d20.server.data.creature.StatBlockDef;
@@ -44,6 +46,7 @@ public final class BattleMapCompat {
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onOffHandAttack);
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onItemCost);
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onRodPull);
+        NeoForge.EVENT_BUS.addListener(BattleMapCompat::onRangedAction);
         // Score changes stay locked for the whole encounter (turns can be much longer than the 10 s hit window).
         D20Services.registerEncounterCheck(p -> BattleMapApi.encounterOf(p).isPresent());
         // Action bar hooks: Dodge gives attacks against the creature Disadvantage, the off-hand attack drops a positive
@@ -80,6 +83,11 @@ public final class BattleMapCompat {
         Boolean saved = UtilityThrows.strengthSave(CombatRng.forTarget(event.getTarget()), event.getPuller(), event.getTarget(),
             Items.FISHING_ROD.getDescription().getString());
         if (Boolean.TRUE.equals(saved)) event.setCanceled(true);
+    }
+
+    /** No attack beyond long range (SRD 5.2.1, srd-5.2.1.txt L20370-20378): refused before anything is thrown or spent. */
+    static void onRangedAction(RangedActionEvent event) {
+        if (!DiceCombat.inRange(event.getPlayer(), event.getTarget(), event.getStack())) event.setCanceled(true);
     }
 
     /** Both stacks are weapons with the Light property in D20's weapon data (an empty hand is the unarmed strike). */

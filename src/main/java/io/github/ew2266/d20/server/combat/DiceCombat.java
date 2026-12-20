@@ -46,6 +46,8 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
@@ -385,6 +387,23 @@ public final class DiceCombat {
         ItemStack weapon = arrow.getWeaponItem();
         if (weapon == null || weapon.isEmpty()) return null; // no launcher recorded (e.g. a summoned arrow)
         return D20Services.sheets().attackWith(player, weapon, arrow instanceof ThrownTrident);
+    }
+
+    /**
+     * Whether the player can attack the target with this held bow, crossbow or thrown weapon at all: not beyond long range
+     * (same profile and distance as the hit itself). True for items that make no attack roll (potions).
+     */
+    public static boolean inRange(ServerPlayer player, LivingEntity target, ItemStack stack) {
+        AttackProfile profile;
+        if (stack.is(Items.SNOWBALL) || stack.is(Items.EGG) || stack.is(Items.WIND_CHARGE)) {
+            profile = WeaponAttacks.improvised(stack.getHoverName().getString(), "bludgeoning",
+                D20Services.sheets().sheetFor(player).abilities(), true);
+        } else if (stack.is(Items.TRIDENT) || stack.getItem() instanceof ProjectileWeaponItem) {
+            profile = D20Services.sheets().attackWith(player, stack, stack.is(Items.TRIDENT));
+        } else {
+            return true;
+        }
+        return AttackResolver.rangeMode(profile, player.distanceTo(target) * FEET_PER_BLOCK).isPresent();
     }
 
     /**

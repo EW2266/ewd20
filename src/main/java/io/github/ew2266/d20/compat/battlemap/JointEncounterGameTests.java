@@ -9,6 +9,7 @@ import io.github.ew2266.battlemap.server.action.UseActionPayload;
 import io.github.ew2266.battlemap.server.action.ActionKind;
 import io.github.ew2266.battlemap.server.action.ActionHandler;
 import io.github.ew2266.battlemap.api.BattleMapApi;
+import io.github.ew2266.battlemap.api.event.RangedActionEvent;
 import io.github.ew2266.battlemap.api.event.EncounterEvent;
 import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.gametest.TestPlayers;
@@ -209,6 +210,15 @@ public final class JointEncounterGameTests {
                 var enc = io.github.ew2266.battlemap.server.encounter.EncounterManager.find(player).orElseThrow();
                 var inv = player.getInventory();
                 if (step[0] == 0) {
+                    // A trident reaches 60 ft: 13 blocks is refused before it is thrown, 12 is not.
+                    Vec3 at = zombie.position();
+                    for (int blocks = 12; blocks <= 13; blocks++) {
+                        zombie.setPos(player.getX() + blocks, player.getY(), player.getZ());
+                        boolean refused = NeoForge.EVENT_BUS.post(new RangedActionEvent(enc, player, zombie,
+                            new ItemStack(Items.TRIDENT))).isCanceled();
+                        helper.assertTrue(refused == (blocks == 13), "trident at " + blocks + " blocks, refused " + refused);
+                    }
+                    zombie.setPos(at);
                     // Armor: neither by click, by shift-click nor by right click.
                     inv.setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
                     inv.selected = 0;
