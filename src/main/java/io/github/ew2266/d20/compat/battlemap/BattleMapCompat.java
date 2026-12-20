@@ -2,6 +2,7 @@ package io.github.ew2266.d20.compat.battlemap;
 
 import io.github.ew2266.battlemap.api.BattleMapApi;
 import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
+import io.github.ew2266.battlemap.api.event.JumpDistanceEvent;
 import io.github.ew2266.battlemap.api.event.ItemCostEvent;
 import io.github.ew2266.battlemap.api.event.OffHandAttackEvent;
 import io.github.ew2266.battlemap.api.event.RangedActionEvent;
@@ -47,6 +48,7 @@ public final class BattleMapCompat {
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onItemCost);
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onRodPull);
         NeoForge.EVENT_BUS.addListener(BattleMapCompat::onRangedAction);
+        NeoForge.EVENT_BUS.addListener(BattleMapCompat::onJumpDistance);
         // Score changes stay locked for the whole encounter (turns can be much longer than the 10 s hit window).
         D20Services.registerEncounterCheck(p -> BattleMapApi.encounterOf(p).isPresent());
         // Action bar hooks: Dodge gives attacks against the creature Disadvantage, the off-hand attack drops a positive
@@ -122,5 +124,14 @@ public final class BattleMapCompat {
             def.flySpeedFeet().ifPresent(event::setFlySpeedFeet);
             def.swimSpeedFeet().ifPresent(event::setSwimSpeedFeet);
         }
+    }
+
+    /**
+     * Long Jump (SRD 5.2.1, srd-5.2.1.txt L33777-33785): the Strength score in feet with a 10 ft run-up, half without.
+     * What a jump costs is the engine's rule (user decision 2026-12-19).
+     */
+    static void onJumpDistance(JumpDistanceEvent event) {
+        double feet = D20Services.sheets().sheetFor(event.getPlayer()).abilities().score(Ability.STR);
+        event.setBlocks((event.hasRunningStart() ? feet : feet / 2) / 5);
     }
 }

@@ -1,6 +1,7 @@
 package io.github.ew2266.d20.compat.battlemap;
 
 import io.github.ew2266.battlemap.api.event.CombatantStatsEvent;
+import io.github.ew2266.battlemap.api.event.JumpDistanceEvent;
 import io.github.ew2266.battlemap.api.event.OffHandAttackEvent;
 import io.github.ew2266.d20.D20Mod;
 import io.github.ew2266.d20.gametest.TestPlayers;
@@ -69,6 +70,24 @@ public final class BattleMapCompatGameTests {
             helper.assertTrue(e.getInitiativeBonus() == sheet.initiativeBonus(), "initiative from the sheet");
             helper.assertTrue(e.getTieBreaker() == sheet.abilityModifier(Ability.DEX), "tie-breaker = DEX modifier");
             helper.assertTrue(e.getSpeedFeet() == sheet.speedFeet(), "speed from the sheet");
+        } finally {
+            player.getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** Long Jump: the Strength score in feet with a run-up, half standing. */
+    @GameTest(template = "empty")
+    public static void jumpDistanceFromStrength(GameTestHelper helper) {
+        ServerPlayer player = TestPlayers.survival(helper);
+        try {
+            double feet = D20Services.sheets().sheetFor(player).abilities().score(Ability.STR);
+            JumpDistanceEvent running = new JumpDistanceEvent(null, player, true, 4);
+            JumpDistanceEvent still = new JumpDistanceEvent(null, player, false, 4);
+            BattleMapCompat.onJumpDistance(running);
+            BattleMapCompat.onJumpDistance(still);
+            double run = running.getBlocks(), standing = still.getBlocks();
+            helper.assertTrue(Math.abs(run - feet / 5) < 1.0E-6 && Math.abs(standing - feet / 10) < 1.0E-6, "STR " + feet + ", got " + run + " / " + standing);
         } finally {
             player.getServer().getPlayerList().remove(player);
         }

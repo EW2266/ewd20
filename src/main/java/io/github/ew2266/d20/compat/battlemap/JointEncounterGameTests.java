@@ -5,6 +5,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.InteractionHand;
+import io.github.ew2266.d20.rules.sheet.Ability;
+import io.github.ew2266.battlemap.server.action.LeapAction;
 import io.github.ew2266.battlemap.server.action.UseActionPayload;
 import io.github.ew2266.battlemap.server.action.ActionKind;
 import io.github.ew2266.battlemap.server.action.ActionHandler;
@@ -226,6 +228,8 @@ public final class JointEncounterGameTests {
                     player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
                     helper.assertTrue(inv.armor.get(2).isEmpty() && inv.getItem(0).is(Items.IRON_CHESTPLATE), "no armor change");
                     helper.assertTrue(enc.hasActionLeft(player), "and nothing spent");
+                    double jump = D20Services.sheets().sheetFor(player).abilities().score(Ability.STR) / 10.0;
+                    helper.assertTrue(Math.abs(LeapAction.range(enc, player) - jump) < 1.0E-6, "standing jump: half the STR score in feet");
                     // Potion: Bonus Action, the action stays.
                     inv.setItem(0, new ItemStack(Items.POTION));
                     helper.assertTrue(use(player, ActionKind.USE, UseActionPayload.NO_ENTITY), "drink");

@@ -37,6 +37,8 @@ Run with both mods (EW's Battle Map + EW's D20) unless a line says otherwise. Ma
       movement at once. Get poisoned: no damage while you wait, about 5 when your turn starts; the timer stands still.
     - In a fight: a potion is a Bonus Action (aqua strip), armor can't be changed, a shield into or out of the off hand costs
       the action, and a creature you Pull with a fishing rod rolls a STR save.
+    - Jump (Battle Map bar): the circle shows half your Strength in feet; after walking 2 blocks it doubles (STR 15: 1.5, then
+      3 blocks).
     - Strength adds 3 per level to your melee damage, Weakness takes 4.
 17. **Sweep:** a sword swing hits only the mob you clicked.
 18. **Without EW's Battle Map:** remove its jar; the dice and the sheet still work in real time.
