@@ -108,7 +108,8 @@ public final class BattleMapCompatGameTests {
             helper.assertValueEqual(c.getSwimSpeedFeet(), 10, "cod.json: Swim 10 ft");
             CombatantStatsEvent z = NeoForge.EVENT_BUS.post(new CombatantStatsEvent(zombie, 0, 0, 30, 60, 30, false, false));
             helper.assertValueEqual(z.getFlySpeedFeet(), 60, "zombie: no fly trait");
-            helper.assertValueEqual(z.getSwimSpeedFeet(), 30, "zombie: no swim trait");
+            helper.assertValueEqual(z.getSwimCost(), 2.0, "zombie: no swim trait, swimming costs double");
+            helper.assertTrue(c.getSwimCost() == 1 && v.getSwimCost() == 1, "not for a swim or fly speed");
         } finally {
             vex.discard();
             cod.discard();

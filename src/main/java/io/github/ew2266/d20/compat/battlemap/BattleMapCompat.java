@@ -105,6 +105,12 @@ public final class BattleMapCompat {
         return match == null ? null : match.weapon();
     }
 
+    /**
+     * Without a Swim Speed each foot swum costs 1 extra foot (SRD 5.2.1 "Swimming", srd-5.2.1.txt L34401-34406; user
+     * decision 2026-12-20).
+     */
+    private static final double SWIM_COST = 2;
+
     /** Players: their sheet; mobs: their stat block file (speed by held item when the file has it; fly/swim traits). */
     static void onCombatantStats(CombatantStatsEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
@@ -112,6 +118,7 @@ public final class BattleMapCompat {
             event.setInitiativeBonus(sheet.initiativeBonus());
             event.setTieBreaker(sheet.abilityModifier(Ability.DEX));
             event.setSpeedFeet(sheet.speedFeet());
+            event.setSwimCost(SWIM_COST);
             return;
         }
         Optional<StatBlock> block = D20Services.creatures().createStatBlock(event.getEntity());
@@ -121,11 +128,12 @@ public final class BattleMapCompat {
         event.setInitiativeBonus(sb.initiativeBonus());
         event.setTieBreaker(sb.abilityModifier(Ability.DEX));
         event.setSpeedFeet(feet.isPresent() ? feet.getAsInt() : sb.speedFeet());
-        // Fly / swim speeds from the stat block's traits; without one the engine's defaults stay (60 / 30 ft).
+        // Fly / swim speeds from the stat block's traits; without a fly speed the engine's default stays (60 ft).
         StatBlockDef def = CreatureRegistry.INSTANCE.definitionFor(event.getEntity());
         if (def != null) {
             def.flySpeedFeet().ifPresent(event::setFlySpeedFeet);
             def.swimSpeedFeet().ifPresent(event::setSwimSpeedFeet);
+            if (def.swimSpeedFeet().isEmpty() && def.flySpeedFeet().isEmpty()) event.setSwimCost(SWIM_COST);
         }
     }
 
