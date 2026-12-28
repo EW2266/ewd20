@@ -6,6 +6,8 @@ character sheet, Armor Class, proficiency, stat blocks for vanilla mobs, and dic
 - Works on its own (real-time dice combat).
 - With **EW's Battle Map** (`~/ew-mods/ewbattlemap`) installed, it resolves attacks inside turn-based encounters.
 - With **NeoOrigins** installed (optional), origins and classes can change the character sheet through power types.
+- Languages: English, Simplified Chinese, Traditional Chinese (Taiwan) and Japanese.
+  The Chinese and Japanese texts are our own translations, not official ones (the SRD 5.2.1 has none in these languages).
 
 Status (2026-12-16, pre-release): split out of EW's Battle Map (plan:
 `~/ew-mods/ewbattlemap/docs/proposals/three-piece-split.md`). Working: 97 stat blocks, 11 weapons, 9 armors; every

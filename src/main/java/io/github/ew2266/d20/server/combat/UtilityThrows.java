@@ -73,7 +73,7 @@ public final class UtilityThrows {
      * false if it is pushed; null if the target can't save (vanilla).
      */
     @Nullable
-    public static Boolean strengthSave(Rng rng, ServerPlayer thrower, LivingEntity target, String what) {
+    public static Boolean strengthSave(Rng rng, ServerPlayer thrower, LivingEntity target, Component what) {
         OptionalInt bonus = saveBonus(target, Ability.STR);
         if (bonus.isEmpty()) return null;
         int dc = saveDc(thrower);
@@ -87,13 +87,13 @@ public final class UtilityThrows {
                   : Component.translatableWithFallback("ewd20.combat.pushed", "moved"));
         thrower.displayClientMessage(line, true);
         if (target instanceof ServerPlayer p && p != thrower) p.displayClientMessage(line, true);
-        D20Mod.LOGGER.debug("{} push save: {} STR {} vs DC {} -> {}", what, target.getName().getString(),
+        D20Mod.LOGGER.debug("{} push save: {} STR {} vs DC {} -> {}", what.getString(), target.getName().getString(),
             roll.total(), dc, saved ? "resisted" : "pushed");
         return saved;
     }
 
     /** Snowball / egg hit: the target saves; on a success this hit's knockback (same tick) is cancelled. */
-    static void knockbackSave(Rng rng, ServerPlayer thrower, LivingEntity target, String what) {
+    static void knockbackSave(Rng rng, ServerPlayer thrower, LivingEntity target, Component what) {
         Boolean saved = strengthSave(rng, thrower, target, what);
         if (Boolean.TRUE.equals(saved)) NO_KNOCKBACK.put(target, target.level().getGameTime());
     }
@@ -122,7 +122,7 @@ public final class UtilityThrows {
             event.setKnockbackVelocity(Vec3.ZERO);
             return;
         }
-        Boolean saved = strengthSave(CombatRng.forTarget(target), thrower, target, charge.getName().getString());
+        Boolean saved = strengthSave(CombatRng.forTarget(target), thrower, target, charge.getName());
         if (Boolean.TRUE.equals(saved)) event.setKnockbackVelocity(Vec3.ZERO);
     }
 }

@@ -83,7 +83,7 @@ public final class BattleMapCompat {
     /** A creature pulled with a fishing rod may resist with a STR save (user decision 2026-12-19). */
     static void onRodPull(RodPullEvent event) {
         Boolean saved = UtilityThrows.strengthSave(CombatRng.forTarget(event.getTarget()), event.getPuller(), event.getTarget(),
-            Items.FISHING_ROD.getDescription().getString());
+            Items.FISHING_ROD.getDescription());
         if (Boolean.TRUE.equals(saved)) event.setCanceled(true);
     }
 

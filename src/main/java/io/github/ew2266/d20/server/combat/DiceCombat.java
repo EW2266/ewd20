@@ -139,10 +139,11 @@ public final class DiceCombat {
      * @param distanceFeet     shooter → target distance for projectiles, else -1
      * @param enchantmentBonus enchantment, mace and Strength / Weakness damage added after the dice (0 on a miss)
      * @param amount           the damage the event now carries (0 when cancelled; the original when VANILLA)
+     * @param projectile       what hit, for a rolled ranged attack (its name is shown), else null
      */
     public record Resolution(Status status, Kind kind, @Nullable LivingEntity attacker, @Nullable AttackProfile profile,
                              @Nullable AttackResult attack, boolean weakSwing, Set<Penalty> penalties,
-                             double distanceFeet, float enchantmentBonus, float amount) {
+                             double distanceFeet, float enchantmentBonus, float amount, @Nullable Projectile projectile) {
         public Resolution {
             penalties = Set.copyOf(penalties);
         }
@@ -151,7 +152,7 @@ public final class DiceCombat {
         public Resolution(Status status, Kind kind, @Nullable LivingEntity attacker, @Nullable AttackProfile profile,
                           @Nullable AttackResult attack, boolean weakSwing, double distanceFeet,
                           float enchantmentBonus, float amount) {
-            this(status, kind, attacker, profile, attack, weakSwing, Set.of(), distanceFeet, enchantmentBonus, amount);
+            this(status, kind, attacker, profile, attack, weakSwing, Set.of(), distanceFeet, enchantmentBonus, amount, null);
         }
 
         public boolean cancelled() {
@@ -224,7 +225,7 @@ public final class DiceCombat {
                 MISSED.put(hit.projectile(), target);
                 log(hit, target, profile.name() + " beyond long range (" + Math.round(distanceFeet) + " ft): miss");
                 return new Resolution(Status.OUT_OF_RANGE, hit.kind(), hit.attacker(), profile, null, false,
-                    distanceFeet, 0, 0);
+                    Set.of(), distanceFeet, 0, 0, hit.projectile());
             }
             rangeMode = mode.get();
         }
@@ -246,7 +247,7 @@ public final class DiceCombat {
             if (hit.projectile() != null) MISSED.put(hit.projectile(), target);
             log(hit, target, describe(result, 0, 0));
             return new Resolution(Status.MISS, hit.kind(), hit.attacker(), profile, result, weakSwing, penalties,
-                distanceFeet, 0, 0);
+                distanceFeet, 0, 0, hit.projectile());
         }
         if (hit.attacker() instanceof ServerPlayer thrower && UtilityThrows.isUtilityThrow(hit.projectile())) {
             // A hit keeps vanilla's damage (0; 3 to a blaze; 1 for a wind charge). Snowball/egg: the target saves
@@ -254,10 +255,10 @@ public final class DiceCombat {
             float amount = event.getAmount();
             log(hit, target, describe(result, 0, amount) + " (utility throw, vanilla damage)");
             if (!(hit.projectile() instanceof net.minecraft.world.entity.projectile.windcharge.WindCharge)) {
-                UtilityThrows.knockbackSave(rng, thrower, target, profile.name());
+                UtilityThrows.knockbackSave(rng, thrower, target, hit.projectile().getName());
             }
             return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, false, penalties,
-                distanceFeet, 0, amount);
+                distanceFeet, 0, amount, hit.projectile());
         }
         float bonus = defense.modifiers().isImmune(profile.damageType()) ? 0
             : enchantmentBonus(hit, target, source, swing) + itemBonus(hit, target, source) + effectBonus(hit);
@@ -275,7 +276,7 @@ public final class DiceCombat {
         event.addReductionModifier(DamageContainer.Reduction.ARMOR, (container, reduction) -> 0.0F);
         log(hit, target, describe(result, bonus, amount));
         return new Resolution(Status.HIT, hit.kind(), hit.attacker(), profile, result, weakSwing, penalties,
-            distanceFeet, bonus, amount);
+            distanceFeet, bonus, amount, hit.projectile());
     }
 
     /** The shot's and the weapon's own sources of Disadvantage (user request 2026-12-19). */

@@ -17,9 +17,9 @@ public final class SheetRequests {
         Result result = trySetScores(player, payload.method(), payload.scores());
         switch (result) {
             case INVALID -> player.displayClientMessage(Component.translatableWithFallback(
-                "ewd20.sheet.scores.invalid", "Those ability scores are not a valid assignment."), true);
+                "ewd20.sheet.scores.invalid", "Those scores aren't a valid standard array or point buy."), true);
             case IN_COMBAT -> player.displayClientMessage(Component.translatableWithFallback(
-                "ewd20.sheet.scores.in_combat", "You can't change your ability scores in combat."), true);
+                "ewd20.sheet.scores.in_combat", "You can't change your scores during a fight."), true);
             case ACCEPTED -> { }
         }
         SheetSync.pushSafely(player, true);

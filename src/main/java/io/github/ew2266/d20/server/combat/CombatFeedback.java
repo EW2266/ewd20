@@ -11,8 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Action bar lines for the players involved in a rolled attack (ServerPlayer.displayClientMessage(msg, true),
- * ServerPlayer.java:1413-1415), e.g. "Iron Sword: 14 + 5 = 19 vs AC 13 — hit, 7 slashing". Keys live in W3's
- * en_us.json; the English fallback is used until then.
+ * ServerPlayer.java:1413-1415), e.g. "Iron Sword: 14 + 5 = 19 vs AC 13 — hit, 7 slashing".
  */
 public final class CombatFeedback {
     private CombatFeedback() { }
@@ -33,7 +32,7 @@ public final class CombatFeedback {
         return switch (r.status()) {
             case VANILLA, SWEEP_CANCELLED, INVULNERABLE_IGNORED, ALREADY_MISSED -> null;
             case OUT_OF_RANGE -> Component.translatableWithFallback("ewd20.combat.out_of_range",
-                "%1$s: out of range (%2$s ft)", r.profile().name(), Math.round(r.distanceFeet()));
+                "%1$s: out of range (%2$s ft)", AttackNames.of(r), Math.round(r.distanceFeet()));
             case MISS, HIT -> attackLine(r);
         };
     }
@@ -49,7 +48,7 @@ public final class CombatFeedback {
             String faces = a.roll().naturals().stream().map(String::valueOf).collect(Collectors.joining(", "));
             roll = Component.translatableWithFallback("ewd20.combat.roll_mode", "%1$s (%2$s: %3$s)", roll, mode, faces);
         }
-        Component name = Component.literal(a.profile().name());
+        Component name = AttackNames.of(r);
         if (r.weakSwing()) {
             name = Component.translatableWithFallback("ewd20.combat.weak_swing", "%1$s (weak swing)", name);
         }
